@@ -11,7 +11,13 @@
     let { data: { session } } = await sb.auth.getSession();
     if (!session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; session = r.data.session; }
     UID = session.user.id; return UID;
-  })().catch(e => { console.error('[Reinos] login falhou', e); return null; });
+  })().catch(e => {
+    console.error('[Ilha Wars] login falhou', e);
+    window.__ILHA_LOGIN_ERRO = (e && (e.code || e.message)) || 'erro';
+    // tenta de novo a cada 15 s; quando conseguir, recarrega o jogo já online
+    const iv = setInterval(async () => { try { const r = await sb.auth.signInAnonymously(); if (!r.error && r.data && r.data.session) { clearInterval(iv); location.reload(); } } catch (_) {} }, 15000);
+    return null;
+  });
 
   const collOf = p => p.split('/').slice(0, -1).join('/');
   const idOf = p => p.split('/').pop();
@@ -116,5 +122,60 @@
   };
   const downloads = { async save({ filename, data }) { const u = URL.createObjectURL(data); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } };
 
-  window.claude = { use: async name => { const id = await boot; if (!id) return null; return ({ db, user, room, assets, downloads })[name] || null; } };
+  // Chat de voz: WebRTC entre os jogadores da mesma sala (praça ou clã), sinalização pelo Supabase Realtime.
+  const ICE = { iceServers: (C.ICE_SERVERS && C.ICE_SERVERS.length) ? C.ICE_SERVERS : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
+  const VMAX = C.VOICE_MAX || 8;
+  const voice = (() => {
+    let vch = null, vname = null, stream = null, micOn = false, pcs = {}, cbs = [], audios = {};
+    const emit = () => { const list = Object.keys(pcs).map(id => ({ id, connected: pcs[id].connectionState === 'connected' })); cbs.forEach(cb => { try { cb({ peers: list, micOn, room: vname }); } catch (e) {} }); };
+    const send = (to, type, data) => vch && vch.send({ type: 'broadcast', event: 'sig', payload: { from: UID, to, type, data } });
+    function mkPC(id) {
+      if (pcs[id]) return pcs[id];
+      const pc = new RTCPeerConnection(ICE); pcs[id] = pc;
+      if (stream) stream.getTracks().forEach(t => pc.addTrack(t, stream)); else pc.addTransceiver('audio', { direction: 'recvonly' });
+      pc.onicecandidate = e => { if (e.candidate) send(id, 'ice', e.candidate); };
+      pc.ontrack = e => { let a = audios[id]; if (!a) { a = new Audio(); a.autoplay = true; a.playsInline = true; audios[id] = a; } a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+      pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) drop(id); emit(); };
+      return pc;
+    }
+    function drop(id) { try { pcs[id] && pcs[id].close(); } catch (e) {} delete pcs[id]; if (audios[id]) { audios[id].srcObject = null; delete audios[id]; } emit(); }
+    async function call(id) { const pc = mkPC(id); const o = await pc.createOffer(); await pc.setLocalDescription(o); send(id, 'offer', o); }
+    async function onSig({ payload: m }) {
+      if (!m || m.to !== UID || m.from === UID) return;
+      try {
+        if (m.type === 'offer') { const pc = mkPC(m.from); await pc.setRemoteDescription(m.data); const a = await pc.createAnswer(); await pc.setLocalDescription(a); send(m.from, 'answer', a); }
+        else if (m.type === 'answer') { const pc = pcs[m.from]; if (pc) await pc.setRemoteDescription(m.data); }
+        else if (m.type === 'ice') { const pc = pcs[m.from]; if (pc) await pc.addIceCandidate(m.data); }
+        else if (m.type === 'renego') { drop(m.from); await call(m.from); }
+      } catch (e) { console.warn('[voz]', e); }
+    }
+    return {
+      supported: !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+      async join(name) {
+        await boot; if (vname === name) return; await this.leave(); vname = name;
+        vch = sb.channel('voz-' + name, { config: { presence: { key: UID }, broadcast: { self: false } } });
+        vch.on('broadcast', { event: 'sig' }, onSig);
+        vch.on('presence', { event: 'sync' }, () => {
+          const ids = Object.keys(vch.presenceState()).filter(k => k !== UID).slice(0, VMAX);
+          ids.forEach(id => { if (!pcs[id] && UID < id) call(id).catch(() => {}); });
+          Object.keys(pcs).forEach(id => { if (!ids.includes(id)) drop(id); });
+          emit();
+        });
+        await new Promise(res => { vch.subscribe(async s => { if (s === 'SUBSCRIBED') { await vch.track({ mic: micOn }); res(); } }); setTimeout(res, 5000); });
+        emit();
+      },
+      async leave() { Object.keys(pcs).forEach(drop); if (vch) { try { await vch.untrack(); await sb.removeChannel(vch); } catch (e) {} } vch = null; vname = null; emit(); },
+      async setMic(on) {
+        if (on && !stream) { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        micOn = !!on; if (stream) stream.getAudioTracks().forEach(t => t.enabled = micOn);
+        // quem já está conectado sem o microfone precisa renegociar para receber o áudio
+        if (on) Object.keys(pcs).forEach(id => { const pc = pcs[id]; if (!pc.getSenders().some(x => x.track)) { drop(id); if (UID < id) call(id).catch(() => {}); else send(id, 'renego', 1); } });
+        if (vch) vch.track({ mic: micOn }).catch(() => {}); emit();
+      },
+      setSpeaker(on) { Object.values(audios).forEach(a => { a.muted = !on; }); },
+      onChange(cb) { cbs.push(cb); emit(); return () => { cbs = cbs.filter(x => x !== cb); }; }
+    };
+  })();
+
+  window.claude = { use: async name => { const id = await boot; if (!id) return null; return ({ db, user, room, assets, downloads, voice })[name] || null; } };
 })();

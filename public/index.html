@@ -144,6 +144,7 @@ input{font:16px Nunito;padding:12px;border-radius:12px;border:2px solid #ffffff3
 #heroHp{position:fixed;z-index:7;left:calc(env(safe-area-inset-left,0px) + 20px);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:124px}
 .pvp{min-height:40px;padding:6px 10px;font-size:14px}
 @media(max-height:430px){#bjoy{width:104px;height:104px}#heroHp{bottom:calc(env(safe-area-inset-bottom,0px) + 128px)}#acts{transform:scale(.85);transform-origin:right bottom}.tr{width:58px;height:66px}.tr svg{width:30px;height:30px}}
+#voiceB{position:fixed;z-index:7;left:calc(env(safe-area-inset-left,0px) + 12px);top:50%;transform:translateY(-50%);min-height:44px;padding:6px 12px;font-size:14px}
 @media(prefers-reduced-motion:reduce){.bub{animation:none}}
 </style>
 
@@ -182,6 +183,7 @@ input{font:16px Nunito;padding:12px;border-radius:12px;border:2px solid #ffffff3
   <div id="acts"><button class="b r f" id="aAtk">⚔<small>Atacar</small></button><button class="b p f" id="aS1">Giro<small id="cS1"></small></button><button class="b d f" id="aS2">Drones<small id="cS2"></small></button><button class="b f" id="aS3">Feitiço<small id="cS3"></small></button><button class="b g f" id="aS4">Poção<small id="cS4"></small></button></div>
 </div>
 
+<button class="b d f" id="voiceB" hidden>🎤 Voz</button>
 <div id="bubs"></div><div id="nms"></div>
 <div id="notif" hidden><div class="row"><h3 class="f grow" style="margin:6px 0">Notificações</h3><button class="b d" id="nPush" style="min-height:34px;padding:4px 10px;font-size:13px">Ativar push</button></div><ul id="nList"></ul></div>
 <div id="menu" hidden><div><h1 class="f">Ilha Wars</h1><p style="font-size:17px;max-width:440px">Construa sua fortaleza, encontre outros comandantes na Praça Central e saqueie os reinos deles.</p><p class="f" id="mOn" style="color:#7cf0a6"></p><div id="mSeason" hidden style="border-radius:14px;padding:10px 14px;margin-top:8px;max-width:440px"><img id="mSeasonI" hidden style="width:100%;max-height:22vh;object-fit:cover;border-radius:10px;margin-bottom:6px"><b class="f" id="mSeasonT" style="font-size:20px"></b></div></div>
@@ -332,7 +334,7 @@ function toast(t){const d=$('toast');d.textContent=t;d.style.opacity=1;clearTime
 
 // ================= STATE =================
 const DEF={name:null,gold:800,mana:800,gems:250,xp:0,lvl:1,tro:0,wins:0,px:0,pass:false,vip:false,claimed:[],lastDaily:0,streak:0,tickets:0,refs:0,usedRef:null,notif:false,sharedDay:0,
- en:10,enAt:Date.now(),cos:{hat:'none',outfit:'none',cape:'none',pet:'none'},owned:['none'],pvp:false,cp:0,friends:[],dmSeen:[],clan:null,isle:'',mute:false,set:{music:true,sfx:true,chat:true,filter:true,joy:120,jump:72},army:{war:12,arc:8,gia:1,mag:0},inbox:[{t:'Bem-vindo, comandante! 250 gemas de boas-vindas já estão no seu cofre.',d:Date.now()}],
+ en:10,enAt:Date.now(),cos:{hat:'none',outfit:'none',cape:'none',pet:'none'},owned:['none'],pvp:false,cp:0,friends:[],dmSeen:[],clan:null,isle:'',mute:false,set:{music:true,sfx:true,chat:true,filter:true,voice:true,adult:false,joy:120,jump:72},army:{war:12,arc:8,gia:1,mag:0},inbox:[{t:'Bem-vindo, comandante! 250 gemas de boas-vindas já estão no seu cofre.',d:Date.now()}],
  base:[{t:'hall',x:12,z:12,l:1},{t:'mine',x:6,z:7,l:1},{t:'well',x:19,z:7,l:1},{t:'cannon',x:12,z:5,l:1},{t:'vault',x:6,z:17,l:1},{t:'barracks',x:19,z:17,l:1},{t:'hut',x:12,z:20,l:1}],seen:Date.now(),created:Date.now(),rev:[],raidsSeen:[]};
 let S;try{S=JSON.parse(localStorage.getItem('reinos2')||'null')}catch(e){}S=Object.assign(JSON.parse(JSON.stringify(DEF)),S||{});
 const plain=()=>({...S,_cclId:undefined,base:S.base.map(b=>({t:b.t,x:b.x,z:b.z,l:b.l,st:b.st||0}))});
@@ -630,7 +632,7 @@ function enterPlaza(){if(!S.name)return login();closeAll();if(!plazaBuilt)buildP
  select(null);pres(true);startChat();updOn();mission('plaza')}
 function leavePlaza(){mode='village';pRoot.visible=false;vRoot.visible=true;$('ph').hidden=true;$('vhud').hidden=false;nms.innerHTML='';T.set(0,0,0);cam.zoom=1.15;cam.updateProjectionMatrix();if(room)room.presence({x:null,z:null,here:false}).catch(()=>{})}
 function pres(force){if(!room)return;const n=Date.now();if(!force&&n-lastPres<250)return;lastPres=n;room.presence({here:true,x:+me.tx.toFixed(2),z:+me.tz.toFixed(2),name:S.name,tro:S.tro,lvl:S.lvl,uid:uid||'',cos:S.cos}).catch(()=>{})}
-function updOn(){const n=peerN;$('phOn').textContent=room?`${n} jogador${n===1?'':'es'} online agora`:'modo offline: só NPCs';$('dOn').hidden=!n;$('dOn').textContent=n;if($('mOn'))$('mOn').textContent=room?`● ${n} comandante${n===1?'':'s'} na praça agora`:'';if($('mPc'))$('mPc').textContent=room?n+' online':'NPCs'}
+function updOn(){const n=peerN;$('phOn').textContent=room?`${n} jogador${n===1?'':'es'} online agora`:(window.__ILHA_LOGIN_ERRO?'offline: o servidor recusou o login, tentando de novo…':'modo offline: só NPCs');$('dOn').hidden=!n;$('dOn').textContent=n;if($('mOn'))$('mOn').textContent=room?`● ${n} comandante${n===1?'':'s'} na praça agora`:'';if($('mPc'))$('mPc').textContent=room?n+' online':'NPCs'}
 function onPeers(ch){const live=new Set();peerN=0;onlineU.clear();for(const p of ch.peers){if(p.presence&&p.presence.uid)onlineU.add(String(p.presence.uid));if(p.isMe)continue;const pr=p.presence||{};if(!pr.here)continue;peerN++;live.add(p.peer);let a=avs.get(p.peer);
   if(!a&&plazaBuilt){const cs=pr.cos&&typeof pr.cos==='object'?{hat:String(pr.cos.hat),outfit:String(pr.cos.outfit),cape:String(pr.cos.cape),capeCol:String(pr.cos.capeCol||''),pet:String(pr.cos.pet)}:{};a={m:avatar(pr.name||'?',cs),pet:petModel(cs.pet),x:+pr.x||0,z:+pr.z||0,name:String(pr.name||'Jogador').slice(0,16),uid:String(pr.uid||''),tro:+pr.tro||0,lvl:+pr.lvl||1};a.m.position.set(a.x,0,a.z);avs.set(p.peer,a);if(mode==='plaza')sysMsg(a.name+' entrou na praça')}
   if(a){a.tx=Math.max(-15.5,Math.min(15.5,+pr.x||0));a.tz=Math.max(-15.5,Math.min(15.5,+pr.z||0));a.tro=+pr.tro||0}}
@@ -701,7 +703,7 @@ async function fillLB(){if(!online)return;try{const s=await db.collection('villa
 (async()=>{try{const C=window.claude;if(!C||!C.use)return;const user=await C.use('user');db=await C.use('db');uid=user&&await user.id();if(!db||!uid){db=null;return}online=true;
  try{const cs=await db.doc('data/users/'+uid+'/save').get();if(cs.exists){const c=cs.data();const cloud=JSON.parse(String(c.s||'{}'));if(cloud&&cloud.name&&(!S.name||(+c.seen||0)>(S.seen||0)+5000)){const loggedOut=!S.name;S=Object.assign(JSON.parse(JSON.stringify(DEF)),cloud);try{localStorage.setItem('reinos2',JSON.stringify(S))}catch(e){}buildVillage();hud();if(loggedOut){$('pX').hidden=false;closePanel();showMenu();toast('Bem-vindo de volta, '+S.name+'! Progresso restaurado da nuvem.')}}}}catch(e){}
  cloudReady=true;syncVillage(true);route();try{room=await C.use('room');if(room){room.onPeers(onPeers,()=>{});room.presence({uid,name:S.name}).catch(()=>{});updOn()}}catch(e){room=null}
- listenDM();listenClan();listenSeason();listenGifts();
+ listenDM();listenClan();listenSeason();listenGifts();try{const vv=await C.use('voice');if(vv&&vv.supported){VOICE=vv;VOICE.onChange(st=>{vState=st})}}catch(e){}
  db.collection('raids').where('def','==',uid).onSnapshot(s=>{let ch=0;for(const d of s.docs){const r=d.data();if((S.raidsSeen||[]).includes(d.id))continue;S.raidsSeen=[...(S.raidsSeen||[]),d.id].slice(-200);ch=1;if((+r.at||0)<(S.created||0))continue;
   const lg=Math.min(+r.gold||0,Math.floor(S.gold*.25)),lm=Math.min(+r.mana||0,Math.floor(S.mana*.25));S.gold-=lg;S.mana-=lm;S.tro=Math.max(0,S.tro-Math.min(40,+r.tro||0));if(r.stars>=2)S.shield=Math.max(S.shield||0,Date.now()+3*36e5);
   const nm=String(r.name||'Jogador').slice(0,16);S.rev=[{id:String(r.atk),name:nm,at:+r.at},...(S.rev||[]).filter(x=>x.id!==r.atk)].slice(0,10);notify(`${nm} saqueou sua vila (${r.stars|0}★): -${fmt(lg)} ouro, -${fmt(lm)} mana. Vingue-se em Social!`)}if(ch){hud();save()}},()=>{});
@@ -834,14 +836,15 @@ function startMusic(){if(!AC||musT)return;const CH=[[220,261.6,329.6],[174.6,220
 const BAD=['porra','caralho','merda','puta','puto','fdp','foda','fode','foder','buceta','viado','arrombad','desgra','vagabund','piranha','cacete','bosta','otari','otári','pqp','vsf','vtnc','krl','cuzão','cuzao','corno','babaca','idiota','imbecil'];
 const BADRE=new RegExp('('+BAD.join('|')+')[a-zà-ú]*|\\bcu\\b','gi');
 function cleanTxt(t){t=String(t||'');return S.set&&S.set.filter===false?t:t.replace(BADRE,m=>'*'.repeat(Math.min(6,m.length)))}
-function applySet(){const st=S.set=Object.assign({music:true,sfx:true,chat:true,filter:true,joy:120,jump:72},S.set||{});if(muG)muG.gain.value=st.music?.55:0;if(sG)sG.gain.value=st.sfx?.9:0;if(mG)mG.gain.value=S.mute?0:1;
+function applySet(){const st=S.set=Object.assign({music:true,sfx:true,chat:true,filter:true,voice:true,adult:false,joy:120,jump:72},S.set||{});if(muG)muG.gain.value=st.music?.55:0;if(sG)sG.gain.value=st.sfx?.9:0;if(mG)mG.gain.value=S.mute?0:1;
  for(const id of['joy','vjoy','bjoy']){const e=$(id);if(e){e.style.width=e.style.height=st.joy+'px'}}for(const id of['jump','vjump']){const e=$(id);if(e){e.style.width=e.style.height=st.jump+'px'}}$('ph').classList.toggle('chatoff',!st.chat)}
 function settingsPanel(){const st=S.set;const tg=(k,l,d)=>`<div class="row" style="padding:8px 0;border-bottom:1px solid #ffffff14"><div class="grow"><b>${l}</b><div class="muted">${d}</div></div><button class="b ${st[k]?'g':'d'}" data-tg="${k}" style="min-width:76px">${st[k]?'Ligado':'Desligado'}</button></div>`;
  openPanel('Configurações',`${tg('music','Música','Trilha suave de fundo')}${tg('sfx','Efeitos sonoros','Passos, pulos, golpes, moedas')}${tg('chat','Chats','Mostrar chat da praça e balões de fala')}${tg('filter','Filtro de palavrões','Esconde palavrões em todos os chats (recomendado)')}
  <div style="padding:10px 0"><b>Tamanho do analógico</b> <span class="muted" id="jvT">${st.joy}px</span><input type="range" id="jv" min="80" max="170" value="${st.joy}" style="padding:0"></div>
  <div style="padding:6px 0"><b>Tamanho do botão Pular</b> <span class="muted" id="jpT">${st.jump}px</span><input type="range" id="jp" min="50" max="110" value="${st.jump}" style="padding:0"></div>
- <p class="muted">Microfone e chat de voz ainda não existem no jogo. Quando entrarem, ficarão aqui e serão bloqueados para menores de idade.</p>`,()=>{
+ ${tg('voice','Chat de voz','Ouvir e falar com quem está na mesma sala da praça ou no seu clã')}<div class="row" style="padding:8px 0"><div class="grow"><b>Microfone</b><div class="muted">Só para maiores de 18 anos. Menores podem ouvir e usar o chat escrito.</div></div><button class="b ${st.adult?'g':'d'}" id="adultB">${st.adult?'18+ confirmado':'Tenho 18+'}</button></div>`,()=>{
  $('pB').querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{initAudio();st[b.dataset.tg]=!st[b.dataset.tg];save();applySet();settingsPanel()});
+ $('adultB').onclick=()=>{if(st.adult){st.adult=false;if(VOICE)VOICE.setMic(false).catch(()=>{});save();return settingsPanel()}openPanel('Confirmar idade','<p>O microfone é liberado só para maiores de 18 anos. Ao confirmar, você declara ter 18 anos ou mais.</p><div class="row"><button class="b d" id="aN">Cancelar</button><button class="b g" id="aY">Tenho 18 anos ou mais</button></div>',()=>{$('aN').onclick=settingsPanel;$('aY').onclick=()=>{st.adult=true;save();settingsPanel()}})};
  $('jv').oninput=e=>{st.joy=+e.target.value;$('jvT').textContent=st.joy+'px';applySet()};$('jp').oninput=e=>{st.jump=+e.target.value;$('jpT').textContent=st.jump+'px';applySet()};$('jv').onchange=$('jp').onchange=save})}
 $('bSet').onclick=settingsPanel;setTimeout(applySet,0);
 document.addEventListener('click',e=>{if(e.target.closest('.b,.x,.tr'))sfx('click')},true);
@@ -914,6 +917,14 @@ async function replayVideo(){const rp=B&&B.recP;if(!rp)return toast('Este aparel
   if(dl){try{await dl.save({filename:fname,data:clip});give({gems:20});toast('Vídeo salvo! Poste no TikTok ou Reels')}catch(e){toast('Download cancelado')}leaveBattle();$('pX').hidden=false;return}
   const u=URL.createObjectURL(clip);openPanel('Seu vídeo de 15 s',`<video src="${u}" controls playsinline style="max-height:52vh;max-width:100%;display:block;margin:0 auto;border-radius:12px"></video><div class="row" style="justify-content:center;margin-top:8px"><a class="b g" href="${u}" download="${fname}" style="text-decoration:none">Baixar vídeo</a><button class="b" id="ok">Voltar ao reino</button></div>`,()=>{$('pX').hidden=true;$('ok').onclick=()=>{$('pX').hidden=false;leaveBattle()}})}
  catch(e){toast('Não foi possível gerar o vídeo neste aparelho');$('pX').hidden=false;leaveBattle()}}
+
+// ================= CHAT DE VOZ =================
+let VOICE=null,vRoom=null,vState={peers:[],micOn:false};
+function voiceTarget(){if(!VOICE||!S.set||!S.set.voice)return null;if(mode==='plaza')return 'praca-'+((room&&room.lobby)||1);if(mode==='village'&&S.clan)return 'cla-'+S.clan.id;return null}
+function voiceTick(){const t=voiceTarget();if(t!==vRoom){vRoom=t;if(t)VOICE.join(t).catch(()=>{});else VOICE.leave().catch(()=>{})}const b=$('voiceB');b.hidden=!VOICE||!t;if(!b.hidden){const n=vState.peers.filter(p=>p.connected).length;b.textContent=(vState.micOn?'🎤 Falando':'🔇 Mudo')+' · '+n+' na voz';b.className='b f '+(vState.micOn?'g':'d')}}
+$('voiceB').onclick=async()=>{if(!VOICE)return;if(!S.set.adult)return openPanel('Microfone','<p>O microfone é só para maiores de 18 anos. Você continua ouvindo os outros e pode usar o chat escrito.</p><p class="muted">Para liberar, vá em Configurações e confirme sua idade.</p><button class="b" id="ok">Entendi</button>',()=>$('ok').onclick=closePanel);
+ try{await VOICE.setMic(!vState.micOn)}catch(e){toast('Permita o microfone no navegador para falar')}};
+setInterval(()=>{try{voiceTick()}catch(e){}},1500);
 
 // ================= LOOP =================
 let last=performance.now(),acc=0;

@@ -1,4 +1,4 @@
--- Reinos de Ferro — banco de dados (cole no Supabase > SQL Editor e clique em Run)
+-- Ilha Wars — banco de dados (cole no Supabase > SQL Editor e clique em Run)
 create table if not exists public.docs (
   path text primary key,
   coll text not null,
