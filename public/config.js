@@ -6,5 +6,7 @@ window.REINOS_CONFIG = {
   ADMIN_IDS: [],
   // Máximo de jogadores por sala da Praça Central
   LOBBY_MAX: 20,
-  STORAGE_BUCKET: "banners"
+  STORAGE_BUCKET: "banners",
+  // Exigir confirmação de 18+ para o microfone (deixe false durante os testes)
+  VOICE_AGE_GATE: false
 };

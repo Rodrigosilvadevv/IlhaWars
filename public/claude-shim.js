@@ -81,7 +81,14 @@
   }
   const db = { collection: c => Query(c), doc: p => Doc(p) };
 
+  const account = {
+    async info() { const { data: { user: u } } = await sb.auth.getUser(); return { email: (u && u.email) || '', anon: !u || !!u.is_anonymous }; },
+    async create(email, password) { const r = await sb.auth.updateUser({ email, password }); if (r.error) throw r.error; return true; },
+    async signIn(email, password) { const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error; return true; },
+    async signOut() { await sb.auth.signOut(); }
+  };
   const user = {
+    account,
     id: async () => (await boot),
     me: async () => ({ id: await boot, name: '' }),
     isOwner: async () => (C.ADMIN_IDS || []).includes(await boot),
@@ -89,15 +96,16 @@
   };
 
   // Praça Central: salas de até LOBBY_MAX jogadores com Supabase Realtime Presence.
-  const MAX = C.LOBBY_MAX || 20; let ch = null, myState = {}, peerCbs = [], lobby = 1;
+  const MAX = C.LOBBY_MAX || 20; let ch = null, myState = {}, peerCbs = [], lobby = 1, POS = {}, lastTrack = 0, trackT = null, lastPos = 0;
   function emitPeers() {
     if (!ch) return; const st = ch.presenceState();
-    const peers = Object.entries(st).map(([k, arr]) => ({ peer: k, isMe: k === UID, presence: arr[arr.length - 1] || {} }));
+    const peers = Object.entries(st).map(([k, arr]) => ({ peer: k, isMe: k === UID, presence: { ...(arr[arr.length - 1] || {}), ...(POS[k] || {}) } }));
     peerCbs.forEach(cb => { try { cb({ peers, joined: [], left: [], updated: [] }); } catch (e) {} });
   }
   async function joinLobby(n) {
     await boot; lobby = n;
-    const c = sb.channel('praca-' + n, { config: { presence: { key: UID } } });
+    const c = sb.channel('praca-' + n, { config: { presence: { key: UID }, broadcast: { self: false } } });
+    c.on('broadcast', { event: 'pos' }, ({ payload: m }) => { if (m && m.u && m.u !== UID) { POS[m.u] = { x: m.x, z: m.z }; emitPeers(); } });
     await new Promise(res => { c.on('presence', { event: 'sync' }, () => { emitPeers(); res(); }).subscribe(async s => { if (s === 'SUBSCRIBED') { await c.track(myState); } }); setTimeout(res, 4000); });
     const count = Object.keys(c.presenceState()).filter(k => k !== UID).length;
     if (count >= MAX && n < 50) { await c.untrack(); await sb.removeChannel(c); return joinLobby(n + 1); }
@@ -106,7 +114,15 @@
   let joining = null;
   const room = {
     get lobby() { return lobby; },
-    async presence(p) { myState = { ...myState, ...p }; if (!joining) joining = joinLobby(1); await joining; return ch && ch.track(myState); },
+    async presence(p) {
+      const posOnly = Object.keys(p).every(k => k === 'x' || k === 'z' || k === 'here');
+      myState = { ...myState, ...p }; if (!joining) joining = joinLobby(1); await joining; if (!ch) return;
+      // posição vai por broadcast (rápido, até ~8 por segundo); o resto do estado vai por presence (no máximo a cada 1,5 s)
+      if ('x' in p || 'z' in p) { const now = Date.now(); if (now - lastPos > 120) { lastPos = now; ch.send({ type: 'broadcast', event: 'pos', payload: { u: UID, x: myState.x, z: myState.z } }); } }
+      const doTrack = () => { lastTrack = Date.now(); ch.track(myState).catch(() => {}); };
+      if (!posOnly || Date.now() - lastTrack > 1500) { clearTimeout(trackT); trackT = null; doTrack(); }
+      else if (!trackT) trackT = setTimeout(() => { trackT = null; doTrack(); }, 1500);
+    },
     onPeers(cb) { peerCbs.push(cb); if (!joining) joining = joinLobby(1); return () => { peerCbs = peerCbs.filter(x => x !== cb); }; },
     async emit() {}, on() { return () => {}; }
   };
