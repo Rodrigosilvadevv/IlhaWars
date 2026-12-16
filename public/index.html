@@ -16,7 +16,12 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
 <style>
-
+/* VOICE occasion: a real mobile strategy game, studio quality
+   IDEA a living isometric kingdom on an island; build by day, raid rivals
+   PICTURE the full-screen 3D WebGL world with sun, soft shadows, particles
+   COLOUR grass #5f9b3a, sea #2a86b8, gold #f5c542, mana #c45cff, gems #3be08b, panels slate #1a2130
+   TYPE Lilita One + Nunito
+   LAYOUT full-bleed canvas; HUD in corners like a console game; landscape first */
 :root{color-scheme:dark;--gold:#f5c542;--mana:#c45cff;--gem:#3be08b;--panel:#1a2130;--edge:#e9c46a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -118,7 +123,7 @@ input{font:16px Nunito;padding:12px;border-radius:12px;border:2px solid #ffffff3
 #msgs{flex:1;overflow-y:auto;padding:8px 12px;font-size:13px;display:flex;flex-direction:column-reverse;gap:6px}
 #msgs b{color:var(--gold)}#msgs .sys{color:#9fd4ff;font-style:italic}
 #chatF{display:flex;gap:6px;padding:8px}#chatF input{padding:8px 10px;font-size:16px}#chatF .b{min-height:40px;padding:6px 12px;font-size:15px}
-.nm{position:fixed;z-index:5;transform:translate(-50%,-100%);background:#000b;border-radius:8px;padding:2px 8px;font:900 12px Nunito;white-space:nowrap;cursor:pointer;pointer-events:auto}
+.nm{position:fixed;z-index:5;transform:translate(-50%,-100%);background:#000b;border-radius:6px;padding:1px 5px;font:800 9px Nunito;white-space:nowrap;cursor:pointer;pointer-events:auto}
 .nm.me{background:#2d6bd6}.nm.npc{background:#4a5468cc}
 .say{position:fixed;z-index:5;transform:translate(-50%,-100%);background:#fff;color:#111;border-radius:10px;padding:4px 10px;font:800 13px Nunito;max-width:200px;pointer-events:none}
 #joy{position:absolute;left:calc(env(safe-area-inset-left,0px) + 24px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:130px;height:130px;border-radius:50%;background:radial-gradient(#ffffff22,#ffffff0a);border:3px solid #ffffff44;touch-action:none}
@@ -139,7 +144,7 @@ input{font:16px Nunito;padding:12px;border-radius:12px;border:2px solid #ffffff3
 #heroHp{position:fixed;z-index:7;left:calc(env(safe-area-inset-left,0px) + 20px);bottom:calc(env(safe-area-inset-bottom,0px) + 150px);width:124px}
 .pvp{min-height:40px;padding:6px 10px;font-size:14px}
 @media(max-height:430px){#bjoy{width:104px;height:104px}#heroHp{bottom:calc(env(safe-area-inset-bottom,0px) + 128px)}#acts{transform:scale(.85);transform-origin:right bottom}.tr{width:58px;height:66px}.tr svg{width:30px;height:30px}}
-#voiceB{position:fixed;z-index:7;left:calc(env(safe-area-inset-left,0px) + 12px);top:50%;transform:translateY(-50%);min-height:44px;padding:6px 12px;font-size:14px}
+#voiceG{position:fixed;z-index:7;left:calc(env(safe-area-inset-left,0px) + 12px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}#voiceG[hidden]{display:none}#voiceG .b{min-height:44px;min-width:48px;padding:6px 10px;font-size:18px}#srch{position:fixed;z-index:8;top:64px;left:50%;transform:translateX(-50%);width:min(360px,92vw)}#srch input{width:100%}#srR{background:#1a1024ee;border-radius:12px;margin-top:6px;max-height:50vh;overflow:auto}#srR>div{padding:10px 12px;border-bottom:1px solid #ffffff14;cursor:pointer;display:flex;gap:8px;align-items:center}#srR>div:active{background:#ffffff14}.bn{display:inline-block;width:26px;height:14px;border-radius:6px;flex:0 0 auto}
 @media(prefers-reduced-motion:reduce){.bub{animation:none}}
 </style>
 
@@ -178,12 +183,13 @@ input{font:16px Nunito;padding:12px;border-radius:12px;border:2px solid #ffffff3
   <div id="acts"><button class="b r f" id="aAtk">⚔<small>Atacar</small></button><button class="b p f" id="aS1">Giro<small id="cS1"></small></button><button class="b d f" id="aS2">Drones<small id="cS2"></small></button><button class="b f" id="aS3">Feitiço<small id="cS3"></small></button><button class="b g f" id="aS4">Poção<small id="cS4"></small></button></div>
 </div>
 
-<button class="b d f" id="voiceB" hidden>🎤 Voz</button>
+<div id="voiceG" hidden><button class="b d f" id="micB" title="Microfone"></button><button class="b d f" id="spkB" title="Alto-falante"></button></div>
 <div id="bubs"></div><div id="nms"></div>
 <div id="notif" hidden><div class="row"><h3 class="f grow" style="margin:6px 0">Notificações</h3><button class="b d" id="nPush" style="min-height:34px;padding:4px 10px;font-size:13px">Ativar push</button></div><ul id="nList"></ul></div>
 <div id="menu" hidden><div><h1 class="f">Ilha Wars</h1><p style="font-size:17px;max-width:440px">Construa sua fortaleza, encontre outros comandantes na Praça Central e saqueie os reinos deles.</p><p class="f" id="mOn" style="color:#7cf0a6"></p><div id="mSeason" hidden style="border-radius:14px;padding:10px 14px;margin-top:8px;max-width:440px"><img id="mSeasonI" hidden style="width:100%;max-height:22vh;object-fit:cover;border-radius:10px;margin-bottom:6px"><b class="f" id="mSeasonT" style="font-size:20px"></b></div></div>
- <div class="mb"><button class="b" id="mVila">Minha Vila <small id="mLv"></small></button><button class="b" id="mPraca" style="background:linear-gradient(#7fd4ff,#2a7fd6);box-shadow:0 4px 0 #17508c;color:#fff">Praça Central <small id="mPc">ao vivo</small></button><button class="b r" id="mAtk">Batalhar <small>saque jogadores</small></button><button class="b g" id="mFr">Amigos <small>chat direto</small></button><button class="b p" id="mEv">Eventos e prêmios <small id="mEvS"></small></button></div></div>
-<div id="ph" hidden><div id="phTop"><button class="b d" id="phBack">← Vila</button><div class="pname"><b class="f">Praça Central</b><small id="phOn">conectando…</small></div><button class="b r" id="phAtk">Batalhar</button></div>
+ <div class="mb"><button class="b" id="mVila">Minha Vila <small id="mLv"></small></button><button class="b" id="mPraca" style="background:linear-gradient(#7fd4ff,#2a7fd6);box-shadow:0 4px 0 #17508c;color:#fff">Praça Central <small id="mPc">ao vivo</small></button><button class="b r" id="mAtk">Batalhar <small>saque jogadores</small></button><button class="b g" id="mFr">Amigos <small>chat direto</small></button><button class="b" id="mPerf">Perfil <small>capas e banners</small></button><button class="b p" id="mEv">Eventos e prêmios <small id="mEvS"></small></button></div></div>
+<div id="ph" hidden><div id="phTop"><button class="b d" id="phBack">← Vila</button><div class="pname"><b class="f">Praça Central</b><small id="phOn">conectando…</small></div><button class="b d" id="phFind" aria-label="Buscar jogador">🔍</button><button class="b r" id="phAtk">Batalhar</button></div>
+<div id="srch" hidden><input id="srI" placeholder="Buscar jogador online pelo nome…" autocomplete="off" maxlength="16"><div id="srR"></div></div>
  <div id="joy"><span id="knob"></span><i style="top:4px;left:58px">▲</i><i style="bottom:4px;left:58px">▼</i><i style="left:6px;top:54px">◀</i><i style="right:6px;top:54px">▶</i></div><button class="b g f" id="jump">Pular</button><button class="b d" id="chatOpen">💬 Chat</button>
  <div id="chat"><div class="hd"><b class="f grow">Chat do reino</b><span class="muted" id="chN"></span><button class="x" id="chatX" aria-label="Ocultar chat" style="width:32px;height:32px;font-size:16px">✕</button></div><div id="msgs"></div><form id="chatF"><input id="chI" maxlength="140" placeholder="Diga algo…" autocomplete="off"><button class="b g">Enviar</button></form></div></div>
 <div id="panel" hidden><div class="pw"><div class="ph"><h2 class="f" id="pT"></h2><button class="x" id="pX" aria-label="Fechar">✕</button></div><div class="pb" id="pB"></div></div></div>
@@ -204,8 +210,9 @@ const N=28;
 
 // ================= RENDERER =================
 const cv=$('cv');
-const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});
-R.setPixelRatio(Math.min(2,devicePixelRatio||1));
+const QT=(()=>{const m=navigator.deviceMemory||4,c=navigator.hardwareConcurrency||4;return m>=6&&c>=6?2:m>=3?1:0})();
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:QT>0,alpha:true,preserveDrawingBuffer:true});
+R.setPixelRatio(Math.min([1,1.5,2][QT],devicePixelRatio||1));
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.88;
 const scene=new THREE.Scene();
@@ -218,7 +225,7 @@ addEventListener('resize',resize);resize();
 cam.zoom=1.15;
 
 const hemi=new THREE.HemisphereLight(0xd6ecff,0x3d5a2a,.5);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe2b8,1.55);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sun=new THREE.DirectionalLight(0xffe2b8,1.55);sun.castShadow=true;sun.shadow.mapSize.set([512,1024,2048][QT],[512,1024,2048][QT]);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:140});sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;
 sun.position.set(-20,38,16);scene.add(sun,sun.target);
 const fill=new THREE.DirectionalLight(0x9cc8ff,.35);fill.position.set(20,10,-14);scene.add(fill);
@@ -573,9 +580,9 @@ function login(){openPanel('Bem-vindo a Ilha Wars',`<div class="lban" style="pos
 <path d="M0 300 V250 Q200 235 400 262 T800 248 V300z" fill="#120a1a"/><path d="M400 0 v-0" /><rect x="398" y="-10" width="4" height="12" fill="#1a1024"/><path d="M402 2 l30 8 -30 8z" fill="#d63a2a" transform="translate(0,-10)"/>
 ${Array.from({length:30},(_,i)=>`<circle cx="${(i*137)%800}" cy="${(i*53)%110}" r="${i%3?1:1.6}" fill="#fff" opacity=".7"/>`).join('')}</svg>
 <div style="position:absolute;left:16px;bottom:12px;right:16px"><div class="f" style="font-size:clamp(30px,6vw,52px);line-height:1;color:var(--gold)">Ilha Wars</div><div class="f" style="font-size:15px">Temporada 1 · A Ascensão dos Reinos</div></div></div><p>Construa, defenda e saqueie. Seu progresso, compras e prêmios ficam ligados à sua conta.</p><form id="lf" class="row" style="flex-wrap:wrap"><input id="ln" maxlength="16" placeholder="Nome do comandante" required style="flex:2;min-width:200px"><button class="b g" style="flex:1">Entrar</button></form>
- <div class="row" style="margin-top:10px"><button class="b p grow" id="hasAcc" type="button">Já tenho conta</button></div><p class="muted">Nesta versão a conta fica salva no aparelho. Em produção: Firebase Auth, Google Play Games e Game Center.</p>`,()=>{
+ <div class="row" style="margin-top:10px"><button class="b g grow" id="mkAcc" type="button">Criar conta</button><button class="b p grow" id="hasAcc" type="button">Já tenho conta</button></div><p class="muted">Nesta versão a conta fica salva no aparelho. Em produção: Firebase Auth, Google Play Games e Game Center.</p>`,()=>{
  $('pX').hidden=true;const go=n=>{S.name=n;save();hud();$('pX').hidden=false;closePanel();notify('Conta criada! Seu prêmio diário está liberado em Eventos.');syncVillage(true);showMenu()};
- $('lf').onsubmit=e=>{e.preventDefault();go($('ln').value.trim()||'Comandante')};if($('hasAcc'))$('hasAcc').onclick=()=>{$('pX').hidden=false;accountPanel('signin')};$('pB').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('Comandante'+Math.floor(rnd(100,999))))})}
+ $('lf').onsubmit=e=>{e.preventDefault();go($('ln').value.trim()||'Comandante')};if($('hasAcc'))$('hasAcc').onclick=()=>{$('pX').hidden=false;accountPanel('signin')};if($('mkAcc'))$('mkAcc').onclick=()=>{$('pX').hidden=false;accountPanel('create')};$('pB').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('Comandante'+Math.floor(rnd(100,999))))})}
 $('pvpB').onclick=()=>openPanel('Modo PvP · Campeonato',`<p>Com o PvP ligado você enfrenta <b>ilhas de jogadores reais</b> que também estão com PvP ligado, ganha <b>pontos de campeonato</b> 🏅 e leva o saque delas.</p><p class="muted">Atenção: com o PvP ligado, sua ilha também pode ser atacada. Desligado, você só treina contra bárbaros.</p><p class="f" style="font-size:20px">Seus pontos: 🏅 ${S.cp||0}</p><button class="b ${S.pvp?'d':'r'}" id="pvT">${S.pvp?'Desligar PvP':'Ligar PvP'}</button>`,()=>$('pvT').onclick=()=>{S.pvp=!S.pvp;save();syncVillage(true);hud();closePanel();toast(S.pvp?'PvP ligado: que comecem as batalhas!':'PvP desligado')});
 $('menuB').onclick=e=>{e.stopPropagation();$('br').classList.toggle('open')};$('br').addEventListener('click',e=>{if(e.target.closest('button'))$('br').classList.remove('open')});cv.addEventListener('pointerdown',()=>$('br').classList.remove('open'));$('bFr').onclick=()=>friendsPanel();$('bClan').onclick=()=>clanPanel();
 $('bShop').onclick=()=>shopPanel();$('addE').onclick=energyPanel;$('addG').onclick=()=>shopPanel('gems');$('bArmy').onclick=armyPanel;$('bEv').onclick=eventsPanel;$('bSoc').onclick=socialPanel;
@@ -625,13 +632,14 @@ function buildPlaza(){plazaBuilt=true;const fl=mk(new THREE.CylinderGeometry(16,
 function label(key,name,cls,onclick){let el=nms.querySelector('[data-k="'+key+'"]');if(!el){el=document.createElement('div');el.className='nm '+cls;el.dataset.k=key;el.textContent=name;if(onclick)el.onclick=onclick;nms.append(el)}return el}
 function enterPlaza(){if(!S.name)return login();closeAll();if(!plazaBuilt)buildPlaza();mode='plaza';vRoot.visible=false;pRoot.visible=true;$('vhud').hidden=true;$('info').hidden=true;$('ph').hidden=false;T.set(me.x,0,me.z);cam.zoom=1.5;cam.updateProjectionMatrix();
  select(null);pres(true);startChat();updOn();mission('plaza')}
-function leavePlaza(){mode='village';pRoot.visible=false;vRoot.visible=true;$('ph').hidden=true;$('vhud').hidden=false;nms.innerHTML='';T.set(0,0,0);cam.zoom=1.15;cam.updateProjectionMatrix();if(room)room.presence({x:null,z:null,here:false}).catch(()=>{})}
-function pres(force){if(!room)return;const n=Date.now();if(!force&&n-lastPres<250)return;lastPres=n;room.presence({here:true,x:+me.tx.toFixed(2),z:+me.tz.toFixed(2),name:S.name,tro:S.tro,lvl:S.lvl,uid:uid||'',cos:S.cos}).catch(()=>{})}
+function leavePlaza(){$('srch').hidden=true;mode='village';pRoot.visible=false;vRoot.visible=true;$('ph').hidden=true;$('vhud').hidden=false;nms.innerHTML='';T.set(0,0,0);cam.zoom=1.15;cam.updateProjectionMatrix();if(room)room.presence({x:null,z:null,here:false}).catch(()=>{})}
+setInterval(()=>{if(mode==='plaza'&&room)pres(true)},5000);
+function pres(force){if(!room)return;const n=Date.now();if(!force&&n-lastPres<250)return;lastPres=n;room.presence({here:true,x:+me.tx.toFixed(2),z:+me.tz.toFixed(2),name:S.name,tro:S.tro,lvl:S.lvl,uid:uid||'',banner:S.banner||'sol',cos:S.cos}).catch(()=>{})}
 function updOn(){const n=peerN;$('phOn').textContent=room?`${n} jogador${n===1?'':'es'} online agora`:(window.__ILHA_LOGIN_ERRO?'offline: o servidor recusou o login, tentando de novo…':'modo offline: só NPCs');$('dOn').hidden=!n;$('dOn').textContent=n;if($('mOn'))$('mOn').textContent=room?`● ${n} comandante${n===1?'':'s'} na praça agora`:'';if($('mPc'))$('mPc').textContent=room?n+' online':'NPCs'}
-function onPeers(ch){const live=new Set();peerN=0;onlineU.clear();for(const p of ch.peers){if(p.presence&&p.presence.uid)onlineU.add(String(p.presence.uid));if(p.isMe)continue;const pr=p.presence||{};if(!pr.here)continue;peerN++;live.add(p.peer);let a=avs.get(p.peer);
+function onPeers(ch){const live=new Set();peerN=0;onlineU.clear();roster=new Map();for(const p of ch.peers){if(p.presence&&p.presence.uid)onlineU.add(String(p.presence.uid));if(p.isMe)continue;const pr=p.presence||{};if(!pr.here)continue;peerN++;live.add(p.peer);roster.set(p.peer,{key:p.peer,uid:String(pr.uid||''),name:String(pr.name||'Jogador').slice(0,16),tro:+pr.tro||0,lvl:+pr.lvl||1,x:+pr.x||0,z:+pr.z||0,banner:String(pr.banner||'sol')});seenAt.set(p.peer,Date.now());let a=avs.get(p.peer);
   if(!a&&plazaBuilt){const cs=pr.cos&&typeof pr.cos==='object'?{hat:String(pr.cos.hat),outfit:String(pr.cos.outfit),cape:String(pr.cos.cape),capeCol:String(pr.cos.capeCol||''),pet:String(pr.cos.pet)}:{};a={m:avatar(pr.name||'?',cs),pet:petModel(cs.pet),x:+pr.x||0,z:+pr.z||0,name:String(pr.name||'Jogador').slice(0,16),uid:String(pr.uid||''),tro:+pr.tro||0,lvl:+pr.lvl||1};a.m.position.set(a.x,0,a.z);avs.set(p.peer,a);if(mode==='plaza')sysMsg(a.name+' entrou na praça')}
   if(a){a.tx=Math.max(-15.5,Math.min(15.5,+pr.x||0));a.tz=Math.max(-15.5,Math.min(15.5,+pr.z||0));a.tro=+pr.tro||0}}
- for(const[k,a]of avs)if(!a.npc&&!live.has(k)){pRoot.remove(a.m);if(a.pet)pRoot.remove(a.pet);avs.delete(k);const el=nms.querySelector('[data-k="'+k+'"]');if(el)el.remove();if(mode==='plaza')sysMsg(a.name+' saiu')}updOn()}
+ for(const[k,a]of avs)if(!a.npc&&!live.has(k)&&Date.now()-(seenAt.get(k)||0)>4000){pRoot.remove(a.m);if(a.pet)pRoot.remove(a.pet);avs.delete(k);const el=nms.querySelector('[data-k="'+k+'"]');if(el)el.remove();if(mode==='plaza')sysMsg(a.name+' saiu')}updOn()}
 function playerCard(a){openPanel(a.name,`<p class="f" style="font-size:20px">🏆 ${a.tro||0} · Nível ${a.lvl||1}</p><p class="muted">${a.npc?'Personagem da praça.':'Comandante online agora.'}</p><div class="row">${!a.npc&&a.uid?'<button class="b r" id="pcA">Atacar a vila</button>':''}${!a.npc&&a.uid&&!S.friends.some(f=>f.id===a.uid)?'<button class="b g" id="pcF">+ Amigo</button>':''}<button class="b d" id="pcW">Acenar</button></div>`,()=>{if($('pcA'))$('pcA').onclick=()=>{leavePlaza();startBattle(a.uid)};$('pcW').onclick=()=>{sendChat('👋 '+a.name+'!');closePanel()};if($('pcF'))$('pcF').onclick=()=>{addFriend({id:a.uid,name:a.name});closePanel()}})}
 const sayEls=new Map();
 function say(key,text){if(S.set&&!S.set.chat)return;let el=sayEls.get(key);if(el)el.remove();el=document.createElement('div');el.className='say';el.textContent=text;nms.append(el);sayEls.set(key,el);setTimeout(()=>{if(sayEls.get(key)===el){el.remove();sayEls.delete(key)}},5000)}
@@ -654,10 +662,10 @@ addEventListener('keydown',e=>{if(mode!=='plaza'||e.target.tagName==='INPUT')ret
 $('chatX').onclick=()=>$('ph').classList.add('nochat');$('chatOpen').onclick=()=>$('ph').classList.remove('nochat');
 function stepPlaza(dt,t){let jx=joy.x,jy=joy.y;if(keys.a||keys.arrowleft)jx=-1;if(keys.d||keys.arrowright)jx=1;if(keys.w||keys.arrowup)jy=-1;if(keys.s||keys.arrowdown)jy=1;
  if(Math.abs(jx)+Math.abs(jy)>.15){const sp=Math.min(1,Math.hypot(jx,jy))*4.2;const v=RT.clone().multiplyScalar(jx).addScaledVector(FW,-jy).normalize();let nx=me.x+v.x*sp*dt,nz=me.z+v.z*sp*dt;const rr=Math.hypot(nx,nz);if(rr>15.2){nx*=15.2/rr;nz*=15.2/rr}if(rr<3.1){const k=3.1/Math.max(.01,rr);nx*=k;nz*=k}if(groundAt(nx,nz)>me.y+.4){nx=me.x;nz=me.z}me.x=me.tx=nx;me.z=me.tz=nz;me.m.rotation.y=Math.atan2(v.x,v.z);me.run=true;if((me.st=(me.st||0)+dt)>.3&&me.og){me.st=0;sfx('step')}pres()}else me.run=false;
- {const fl=groundAt(me.x,me.z);const wasW=me.inW;me.inW=fl<0;if(me.inW&&!wasW){sfx('splash');burst(new THREE.Vector3(me.x,.1,me.z),20,0x9fdcff,3,.7,.09,-6)}me.vy-=18*dt;me.y+=me.vy*dt;if(me.y<=fl){if(me.vy<-6)sfx('land');me.y=fl;me.vy=0}me.og=me.y<=fl+.001;if(fl>=2.9&&me.og)parkourTop()}const d=new THREE.Vector3(me.tx-me.x,0,me.tz-me.z);if(d.length()>.05){d.normalize();me.x+=d.x*dt*3;me.z+=d.z*dt*3;me.m.rotation.y=Math.atan2(d.x,d.z);me.run=true}me.m.position.y=me.y+(me.run&&me.og?Math.abs(Math.sin(t*12))*.04:0);anim(me.m,t*11,me.run&&me.og,dt);me.m.position.x=me.x;me.m.position.z=me.z;const fol=(pet,a,ph)=>{if(!pet)return;const tx=a.x-Math.sin(a.m.rotation.y)*1.1+.6,tz=a.z-Math.cos(a.m.rotation.y)*1.1;pet.position.x+=(tx-pet.position.x)*Math.min(1,dt*3);pet.position.z+=(tz-pet.position.z)*Math.min(1,dt*3);pet.position.y=Math.sin(t*4+ph)*.08;pet.rotation.y=a.m.rotation.y};fol(me.pet,me,0);
+ {const fl=groundAt(me.x,me.z);const wasW=me.inW;me.inW=fl<0;if(me.inW&&!wasW){sfx('splash');burst(new THREE.Vector3(me.x,.1,me.z),20,0x9fdcff,3,.7,.09,-6)}me.vy-=18*dt;me.y+=me.vy*dt;if(me.y<=fl){if(me.vy<-6)sfx('land');me.y=fl;me.vy=0}me.og=me.y<=fl+.001;if(fl>=4.5&&me.og)parkourTop()}const d=new THREE.Vector3(me.tx-me.x,0,me.tz-me.z);if(d.length()>.05){d.normalize();me.x+=d.x*dt*3;me.z+=d.z*dt*3;me.m.rotation.y=Math.atan2(d.x,d.z);me.run=true}me.m.position.y=me.y+(me.run&&me.og?Math.abs(Math.sin(t*12))*.04:0);anim(me.m,t*11,me.run&&me.og,dt);me.m.position.x=me.x;me.m.position.z=me.z;const fol=(pet,a,ph)=>{if(!pet)return;const tx=a.x-Math.sin(a.m.rotation.y)*1.1+.6,tz=a.z-Math.cos(a.m.rotation.y)*1.1;pet.position.x+=(tx-pet.position.x)*Math.min(1,dt*3);pet.position.z+=(tz-pet.position.z)*Math.min(1,dt*3);pet.position.y=Math.sin(t*4+ph)*.08;pet.rotation.y=a.m.rotation.y};fol(me.pet,me,0);
  T.lerp(new THREE.Vector3(me.x,0,me.z),Math.min(1,dt*3));
  for(const[k,a]of avs){if(a.npc&&Math.hypot(a.tx-a.x,a.tz-a.z)<.1&&Math.random()<dt*.4){a.tx=rnd(-11,11);a.tz=rnd(-11,11);if(Math.hypot(a.tx+11,a.tz-3)<4)a.tx+=8;if(Math.hypot(a.tx,a.tz)<3.2)a.tx+=4}
-  const v=new THREE.Vector3(a.tx-a.x,0,a.tz-a.z);if(v.length()>.05){v.normalize();a.x+=v.x*dt*2.5;a.z+=v.z*dt*2.5;a.m.rotation.y=Math.atan2(v.x,v.z);a.m.position.y=Math.abs(Math.sin(t*10+a.x))*.03;anim(a.m,t*10+a.x,true,dt)}else anim(a.m,0,false,dt);a.m.position.x=a.x;a.m.position.z=a.z;fol(a.pet,a,a.x);
+  const v=new THREE.Vector3(a.tx-a.x,0,a.tz-a.z);if(v.length()>.05){v.normalize();a.x+=v.x*dt*6;a.z+=v.z*dt*6;a.m.rotation.y=Math.atan2(v.x,v.z);a.m.position.y=Math.abs(Math.sin(t*10+a.x))*.03;anim(a.m,t*10+a.x,true,dt)}else anim(a.m,0,false,dt);a.m.position.x=a.x;a.m.position.z=a.z;fol(a.pet,a,a.x);
   const[x,y]=scr(new THREE.Vector3(a.x,1.9,a.z));const el=label(k,a.npc?a.name:a.name+' · 🏆'+a.tro,a.npc?'npc':'',()=>playerCard(a));el.style.left=x+'px';el.style.top=y+'px';const sy=sayEls.get(k);if(sy){sy.style.left=x+'px';sy.style.top=(y-22)+'px'}}
  const[x,y]=scr(new THREE.Vector3(me.x,1.9,me.z));const el=label('me',S.name+' (você)','me');el.style.left=x+'px';el.style.top=y+'px';const sy=sayEls.get('me');if(sy){sy.style.left=x+'px';sy.style.top=(y-22)+'px'}
  (pRoot.userData.flags||[]).forEach((f,i)=>f.rotation.y=Math.sin(t*1.5+i)*.12);for(const l of(pRoot.userData.labels||[])){const[x2,y2]=scr(l.p);const e2=label(l.k,l.t,l.c);e2.style.left=x2+'px';e2.style.top=y2+'px'}if(pRoot.userData.chest)pRoot.userData.chest.rotation.y+=dt;if(Math.random()<dt*6)burst(pRoot.userData.fount,1,0x9fdcff,1.6,.9,.07,-5)}
@@ -670,11 +678,11 @@ function notifList(){$('nList').innerHTML=S.inbox.slice(0,15).map(m=>`<li>${esc(
 $('bell').onclick=()=>{const n=$('notif');n.hidden=!n.hidden;if(!n.hidden){notifList();S.inbox.forEach(m=>m.r=1);save();hud()}};
 $('nPush').onclick=async()=>{S.notif=true;try{await Notification.requestPermission()}catch(e){}notify('Push ativado: avisaremos sobre ataques, minas cheias e eventos.');notifList()};
 function showMenu(){$('menu').hidden=false;$('mLv').textContent='Nv '+S.lvl+' · 🏆 '+S.tro;$('mEvS').textContent=Date.now()-S.lastDaily>72e6?'prêmio pronto!':'';updOn()}
-$('mVila').onclick=closeAll;$('mFr').onclick=()=>{closeAll();friendsPanel()};$('mPraca').onclick=enterPlaza;$('mAtk').onclick=()=>{closeAll();startBattle()};$('mEv').onclick=()=>{closeAll();eventsPanel()};
+$('phFind').onclick=()=>{$('srch').hidden=!$('srch').hidden;if(!$('srch').hidden)$('srI').focus()};$('srI').oninput=()=>srShow();$('mPerf').onclick=()=>{closeAll();perfilPanel()};$('mVila').onclick=closeAll;$('mFr').onclick=()=>{closeAll();friendsPanel()};$('mPraca').onclick=enterPlaza;$('mAtk').onclick=()=>{closeAll();startBattle()};$('mEv').onclick=()=>{closeAll();eventsPanel()};
 
-const POND=[-11,3,3.2];const PLATS=[[9,-2.5,1.6,1.6,.6],[11,-4.2,1.4,1.4,1.2],[12.6,-6.2,1.3,1.3,1.8],[11.4,-8.4,1.2,1.2,2.4],[9,-9.4,1.5,1.5,3.0]];
+const POND=[-11,3,3.2];const PK=[5.22,-10.7];const PLATS=[];for(let k=0;k<7;k++){const a=(30+50*k)*Math.PI/180;PLATS.push([PK[0]+Math.cos(a)*2.5,PK[1]+Math.sin(a)*2.5,1.7,1.7,.6*(k+1)])}PLATS.push([PK[0],PK[1],1.6,1.6,4.8]);
 function groundAt(x,z){for(const[px,pz,w,d,h]of PLATS)if(Math.abs(x-px)<w/2+.15&&Math.abs(z-pz)<d/2+.15)return h;if(Math.hypot(x-POND[0],z-POND[1])<POND[2])return -.45;return 0}
-function parkourTop(){const d=new Date().toISOString().slice(0,10);if(S.pkDay===d)return;S.pkDay=d;give({gems:10});sfx('gem');burst(new THREE.Vector3(9,3.6,-9.4),30,0xf5c542,4,1,.12);toast('Topo do parkour! +10 💎 (1 vez por dia)')}
+function parkourTop(){const d=new Date().toISOString().slice(0,10);if(S.pkDay===d)return;S.pkDay=d;give({gems:10});sfx('gem');burst(new THREE.Vector3(PK[0],5.1,PK[1]),30,0xf5c542,4,1,.12);toast('Topo do parkour! +10 💎 (1 vez por dia)')}
 function statueOf(name,cos,M){const g=avatar(name,cos);g.traverse(o=>{if(o.isMesh)o.material=M});return g}
 async function plazaStatues(){const st=pRoot.userData.st;let top=[],ghosts=[];if(online){try{top=(await db.collection('villages').orderBy('cp','desc').limit(5).get()).docs.map(d=>({id:d.id,...d.data()}))}catch(e){}
   try{const now=Date.now();ghosts=(await db.collection('villages').limit(200).get()).docs.map(d=>({id:d.id,...d.data()})).filter(v=>(+v.at||0)<now-7*864e5&&!top.some(t=>t.id===v.id)).slice(0,4)}catch(e){}}
@@ -687,7 +695,7 @@ async function plazaStatues(){const st=pRoot.userData.st;let top=[],ghosts=[];if
 // ================= ONLINE =================
 let db=null,uid=null,online=false,lastSync=0,syncT=null;
 const clean=b=>({t:b.t,x:b.x,z:b.z,l:b.l});
-let cloudT=null,cloudReady=false;function cloudSave(){if(!online||!cloudReady||!S.name)return;clearTimeout(cloudT);cloudT=setTimeout(()=>{try{const snap=plain();db.doc('data/users/'+uid+'/save').set({s:JSON.stringify(snap),seen:Date.now()}).catch(()=>{})}catch(e){}},4000)}
+let resolveCloud=()=>{};const cloudDone=new Promise(r=>{resolveCloud=r});let cloudT=null,cloudReady=false;function cloudSave(){if(!online||!cloudReady||!S.name)return;clearTimeout(cloudT);cloudT=setTimeout(()=>{try{const snap=plain();db.doc('data/users/'+uid+'/save').set({s:JSON.stringify(snap),seen:Date.now()}).catch(()=>{})}catch(e){}},4000)}
 function syncVillage(now){cloudSave();if(!online||!S.name)return;clearTimeout(syncT);const go=()=>{lastSync=Date.now();db.doc('villages/'+uid).set({name:S.name,tro:S.tro,lvl:S.lvl,hall:hallL(),vip:!!S.vip,gems:S.gems,wins:S.wins,base:S.base.map(clean),gold:Math.floor(S.gold),mana:Math.floor(S.mana),shield:S.shield||0,clan:S.clan?S.clan.id:'',isle:S.isle||'',code:pcode(),nameL:String(S.name).toLowerCase(),pvp:!!S.pvp,cp:S.cp||0,at:Date.now()}).catch(()=>{})};if(now||Date.now()-lastSync>15000)go();else syncT=setTimeout(go,15000)}
 function toEnemy(v){const list=(v.base||[]).filter(b=>b&&TYPES[b.t]&&b.x>=0&&b.z>=0&&b.x<N&&b.z<N).map(b=>({t:b.t,x:b.x|0,z:b.z|0,l:Math.max(1,Math.min(6,b.l|0))}));if(!list.some(b=>b.t==='hall'))list.push({t:'hall',x:12,z:12,l:1});
  return{name:String(v.name||'Jogador').slice(0,16),lv:Math.max(1,Math.min(6,v.hall|0)),list,gold:Math.floor((+v.gold||0)*.2),mana:Math.floor((+v.mana||0)*.2),tro:Math.round(22+Math.max(-10,Math.min(12,((+v.tro||0)-S.tro)/20))),real:true,id:v.id}}
@@ -695,9 +703,9 @@ async function findOpponent(){if(online&&S.pvp){try{const s=await db.collection(
  if(c.length){c.sort((a,b)=>Math.abs((+a.tro||0)-S.tro)-Math.abs((+b.tro||0)-S.tro));return toEnemy(c[Math.floor(Math.random()*Math.min(5,c.length))])}}catch(e){}}return genEnemy()}
 function reportRaid(E,g,mn,stars,pct){if(!online)return;db.collection('raids').add({atk:uid,def:E.id,name:S.name,gold:g,mana:mn,stars,pct,tro:stars?Math.round(E.tro*.6):0,at:Date.now()}).catch(()=>{});syncVillage(true)}
 async function fillLB(){if(!online)return;try{const s=await db.collection('villages').orderBy('cp','desc').limit(10).get();const ul=$('lbx');if(!ul||s.empty)return;ul.innerHTML=s.docs.map((d,i)=>{const v=d.data();return `<li class="${d.id===uid?'me':''}"><span>${i+1}</span><span class="grow">${esc(String(v.name||'Jogador').slice(0,16))}</span><span>🏅 ${+v.cp||0}</span></li>`}).join('')}catch(e){}}
-(async()=>{try{const C=window.claude;if(!C||!C.use)return;const user=await C.use('user');db=await C.use('db');uid=user&&await user.id();if(!db||!uid){db=null;return}online=true;
+(async()=>{try{const C=window.claude;if(!C||!C.use)return;const user=await C.use('user');db=await C.use('db');uid=user&&await user.id();if(!db||!uid){db=null;resolveCloud();return}online=true;
  try{const cs=await db.doc('data/users/'+uid+'/save').get();if(cs.exists){const c=cs.data();const cloud=JSON.parse(String(c.s||'{}'));let fc=false;try{fc=localStorage.getItem('forceCloud')==='1';localStorage.removeItem('forceCloud')}catch(e){}if(cloud&&cloud.name&&(fc||!S.name||(+c.seen||0)>(S.seen||0)+5000)){const loggedOut=!S.name;S=Object.assign(JSON.parse(JSON.stringify(DEF)),cloud);try{localStorage.setItem('reinos2',JSON.stringify(S))}catch(e){}buildVillage();hud();if(loggedOut||fc){$('pX').hidden=false;closePanel();showMenu();toast('Bem-vindo de volta, '+S.name+'! Progresso restaurado da nuvem.')}}}}catch(e){}
- cloudReady=true;syncVillage(true);route();try{room=await C.use('room');if(room){room.onPeers(onPeers,()=>{});room.presence({uid,name:S.name}).catch(()=>{});updOn()}}catch(e){room=null}
+ cloudReady=true;resolveCloud();syncVillage(true);route();try{room=await C.use('room');if(room){room.onPeers(onPeers,()=>{});room.presence({uid,name:S.name}).catch(()=>{});updOn()}}catch(e){room=null}
  listenDM();listenClan();listenSeason();listenGifts();try{const vv=await C.use('voice');if(vv&&vv.supported){VOICE=vv;VOICE.onChange(st=>{vState=st})}}catch(e){}
  db.collection('raids').where('def','==',uid).onSnapshot(s=>{let ch=0;for(const d of s.docs){const r=d.data();if((S.raidsSeen||[]).includes(d.id))continue;S.raidsSeen=[...(S.raidsSeen||[]),d.id].slice(-200);ch=1;if((+r.at||0)<(S.created||0))continue;
   const lg=Math.min(+r.gold||0,Math.floor(S.gold*.25)),lm=Math.min(+r.mana||0,Math.floor(S.mana*.25));S.gold-=lg;S.mana-=lm;S.tro=Math.max(0,S.tro-Math.min(40,+r.tro||0));if(r.stars>=2)S.shield=Math.max(S.shield||0,Date.now()+3*36e5);
@@ -705,22 +713,42 @@ async function fillLB(){if(!online)return;try{const s=await db.collection('villa
  toast('Online: seu reino está visível para outros jogadores')}catch(e){db=null;online=false}})();
 
 // ================= FRIENDS =================
-const onlineU=new Set();let dmUn=null;
+const onlineU=new Set();let dmUn=null;let roster=new Map();const seenAt=new Map();
 function pcode(){if(!uid)return '';let h=5381;for(const c of uid)h=((h*33)^c.charCodeAt(0))>>>0;return 'RF'+h.toString(36).toUpperCase().padStart(6,'0').slice(0,6)}
 const pairKey=(a,b)=>[a,b].sort().join('_');
 function addFriend(f){if(!f.id||f.id===uid)return toast('Esse é você');if(S.friends.some(x=>x.id===f.id))return toast('Já é seu amigo');S.friends.push({id:String(f.id),name:String(f.name||'Jogador').slice(0,16),code:String(f.code||'')});save();notify('Agora você e '+f.name+' são amigos!');
  if(online)db.collection('dm').add({from:uid,to:f.id,pair:pairKey(uid,f.id),name:S.name,text:'👋 me adicionou como amigo! Meu ID: '+pcode(),at:Date.now()}).catch(()=>{})}
+
+const BANNERS={sol:{n:'Sol de Ouro',cost:0,g:'linear-gradient(90deg,#f5c542,#ff6a1a)'},mar:{n:'Mar Profundo',cost:0,g:'linear-gradient(90deg,#2a7fd6,#7cf0a6)'},noite:{n:'Céu Noturno',cost:{gems:60},g:'linear-gradient(90deg,#1b1530,#4f7bff)'},fogo:{n:'Fogo de Guerra',cost:{gems:90},g:'linear-gradient(90deg,#c0262d,#ff3b6b)'},selva:{n:'Selva Verde',cost:{gems:90},g:'linear-gradient(90deg,#1f7a3a,#3be08b)'},neve:{n:'Neve Eterna',cost:{gems:120},g:'linear-gradient(90deg,#dfeaff,#9fdcff)'}};
+function bannerCss(id){return (BANNERS[id]||BANNERS.sol).g}
+function findPlayers(q){q=String(q||'').trim().toLowerCase();if(!q)return[];const out=[];for(const r of roster.values()){const n=r.name.toLowerCase();if(n.includes(q))out.push({r,s:n.startsWith(q)?0:1,n})}
+ for(const a of avs.values())if(a.npc&&a.name.toLowerCase().includes(q)){const n=a.name.toLowerCase();out.push({r:{key:null,name:a.name,npc:1,x:a.x,z:a.z,tro:0,lvl:0,banner:'sol',_a:a},s:n.startsWith(q)?0:1,n})}
+ out.sort((x,y)=>x.s-y.s||x.n.localeCompare(y.n));return out.slice(0,8).map(o=>o.r)}
+function srShow(){const q=$('srI').value;const R_=$('srR');const res=findPlayers(q);if(!q.trim()){R_.innerHTML='';return}if(!res.length){R_.innerHTML='<div class="muted">Ninguém online com esse nome</div>';return}
+ R_.innerHTML=res.map((r,i)=>`<div data-sr="${i}"><span class="bn" style="background:${bannerCss(r.banner)}"></span><b class="grow">${esc(r.name)}</b><span class="muted">${r.npc?'personagem':'🏆 '+r.tro+' · Nv '+r.lvl}</span></div>`).join('');
+ R_.querySelectorAll('[data-sr]').forEach(el=>el.onclick=()=>{teleportTo(res[+el.dataset.sr]);$('srch').hidden=true;$('srI').value=''})}
+function teleportTo(r){const a=r.key?avs.get(r.key):r._a;const x=a?a.x:r.x,z=a?a.z:r.z;const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz)||1;let tx=x-dx/d*1.6,tz=z-dz/d*1.6;const rr=Math.hypot(tx,tz);if(rr>15.2){tx*=15.2/rr;tz*=15.2/rr}
+ burst(new THREE.Vector3(me.x,.1,me.z),14,0xffe08a,2.5,.5,.08,-3);me.x=me.tx=tx;me.z=me.tz=tz;me.y=0;me.vy=0;burst(new THREE.Vector3(tx,.1,tz),14,0xffe08a,2.5,.5,.08,-3);pres(true);sysMsg('Você foi até '+r.name)}
+function perfilPanel(){const owned=id=>id==='sol'||id==='mar'||S.owned.includes('ban:'+id);const cur=S.banner||'sol';
+ openPanel('Perfil',`<p class="muted">O banner aparece na busca de jogadores. Capas também aparecem para os outros na Praça.</p>
+ <h3 class="f" style="margin:10px 0 6px">Banners</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${Object.entries(BANNERS).map(([k,b])=>`<button class="b ${cur===k?'g':'d'}" data-bn="${k}" style="flex-direction:column;align-items:stretch;padding:6px;min-height:0"><span class="bn" style="display:block;height:26px;background:${b.g}"></span><small style="margin-top:4px">${b.n}${owned(k)?'':' · 🔒'}</small></button>`).join('')}</div>
+ <h3 class="f" style="margin:14px 0 6px">Capas</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${Object.entries(COS.cape).map(([k,c])=>{const on=k==='none'||S.owned.includes('cape:'+k);return `<button class="b ${S.cos.cape===k?'g':'d'}" data-cp="${k}" style="flex-direction:column;align-items:stretch;padding:6px;min-height:0"><span class="bn" style="display:block;height:26px;background:${c.col||'#555'}"></span><small style="margin-top:4px">${c.n}${on?'':' · 🔒'}</small></button>`}).join('')}</div>`,()=>{
+ $('pB').querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{const k=b.dataset.bn,bn=BANNERS[k];if(!owned(k)){if(!pay(bn.cost))return;S.owned.push('ban:'+k)}S.banner=k;save();pres(true);perfilPanel()});
+ $('pB').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const k=b.dataset.cp,c=COS.cape[k];if(k!=='none'&&!S.owned.includes('cape:'+k)){if(!pay(c.cost))return;S.owned.push('cape:'+k);notify('Novo item: '+c.n+'!')}S.cos.cape=k;save();if(me.m){pRoot.remove(me.m);if(me.pet)pRoot.remove(me.pet);me.m=avatar(S.name,S.cos);me.pet=petModel(S.cos.pet);pres(true)}perfilPanel()})});}
+let frT=null;
+async function runFr(){const q=$('frQ').value.trim();const R_=$('frR');if(!R_)return;if(q.length<1){R_.innerHTML='';return}R_.textContent='Buscando…';
+ try{const isId=/^RF[A-Z0-9]{6}$/i.test(q);const qs=isId?db.collection('villages').where('code','==',q.toUpperCase()):db.collection('villages').where('nameL','contains',q.toLowerCase());const sn=await qs.limit(8).get();const res=sn.docs.filter(d=>d.id!==uid).map(d=>({id:d.id,...d.data()}));
+  if(!res.length){R_.innerHTML='<p class="muted">Ninguém encontrado com esse nome ou ID.</p>';return}
+  R_.innerHTML=res.map((v,i)=>`<div class="row" style="padding:6px 0"><span style="width:10px;height:10px;border-radius:50%;background:${onlineU.has(v.id)?'#3be08b':'#555'}"></span><b class="grow">${esc(String(v.name||'').slice(0,16))} <span class="muted">${esc(String(v.code||''))} · Nv ${+v.lvl||1} · 🏆 ${+v.tro||0}</span></b><button class="b g" data-ad="${i}" style="min-height:36px;padding:6px 12px;font-size:14px">${S.friends.some(f=>f.id===v.id)?'Amigo ✓':'+ Adicionar'}</button></div>`).join('');
+  R_.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{const v=res[+b.dataset.ad];addFriend({id:v.id,name:v.name,code:v.code});friendsPanel()})}catch(err){R_.textContent='Erro na busca, tente de novo.'}}
 function friendsPanel(){if(!online){openPanel('Amigos','<p>Amigos e chat direto funcionam só no jogo publicado e conectado.</p>');return}
  const unread=id=>(S.unread||{})[id]||0;
  openPanel('Amigos',`<div class="row" style="flex-wrap:wrap;margin-bottom:10px"><div class="grow"><span class="muted">Seu ID de jogador</span><div class="f" style="font-size:26px;color:var(--gold)">${pcode()}</div></div><button class="b" id="cpId">Copiar ID</button></div>
- <form id="frS" class="row"><input id="frQ" placeholder="Nome exato ou ID (ex: RFAB12CD)" maxlength="16"><button class="b g">Buscar</button></form><div id="frR" style="margin:8px 0"></div>
+ <form id="frS" class="row"><input id="frQ" placeholder="Digite o nome ou ID (ex: RFAB12CD)" autocomplete="off" maxlength="16"><button class="b g">Buscar</button></form><div id="frR" style="margin:8px 0"></div>
  <h3 class="f" style="margin:10px 0 4px">Seus amigos (${S.friends.length})</h3>${S.friends.length?S.friends.map(f=>`<div class="row" style="padding:8px 0;border-bottom:1px solid #ffffff14"><span style="width:10px;height:10px;border-radius:50%;background:${onlineU.has(f.id)?'#3be08b':'#555'}"></span><b class="grow">${esc(f.name)} <span class="muted">${onlineU.has(f.id)?'online':'offline'}</span></b>
  <button class="b d" data-pf="${esc(f.id)}" style="min-height:36px;padding:6px 10px;font-size:14px">Perfil</button><button class="b p" data-dm="${esc(f.id)}" style="min-height:36px;padding:6px 10px;font-size:14px;position:relative">Mensagem${unread(f.id)?`<span class="dot">${unread(f.id)}</span>`:''}</button></div>`).join(''):'<p class="muted">Nenhum amigo ainda. Busque pelo nome ou ID, ou toque num jogador na Praça Central.</p>'}`,()=>{
  $('cpId').onclick=()=>share('Me adiciona em Ilha Wars! Meu ID: '+pcode());
- $('frS').onsubmit=async e=>{e.preventDefault();const q=$('frQ').value.trim();if(q.length<2)return;const R_=$('frR');R_.textContent='Buscando…';try{const qs=/^RF[A-Z0-9]{6}$/i.test(q)?db.collection('villages').where('code','==',q.toUpperCase()):db.collection('villages').where('nameL','==',q.toLowerCase());const sn=await qs.limit(10).get();
-  const res=sn.docs.filter(d=>d.id!==uid).map(d=>({id:d.id,...d.data()}));if(!res.length){R_.innerHTML='<p class="muted">Ninguém encontrado com esse nome ou ID.</p>';return}
-  R_.innerHTML=res.map((v,i)=>`<div class="row" style="padding:6px 0"><b class="grow">${esc(String(v.name||'').slice(0,16))} <span class="muted">${esc(String(v.code||''))} · Nv ${+v.lvl||1} · 🏆 ${+v.tro||0}</span></b><button class="b g" data-ad="${i}" style="min-height:36px;padding:6px 12px;font-size:14px">${S.friends.some(f=>f.id===v.id)?'Amigo ✓':'+ Adicionar'}</button></div>`).join('');
-  R_.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{const v=res[+b.dataset.ad];addFriend({id:v.id,name:v.name,code:v.code});friendsPanel()})}catch(err){R_.textContent='Erro na busca, tente de novo.'}};
+ $('frQ').oninput=()=>{clearTimeout(frT);frT=setTimeout(runFr,250)};$('frS').onsubmit=e=>{e.preventDefault();clearTimeout(frT);runFr()};
  $('pB').querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>dmPanel(S.friends.find(f=>f.id===b.dataset.dm)));
  $('pB').querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>profilePanel(S.friends.find(f=>f.id===b.dataset.pf)))})}
 async function profilePanel(f){openPanel(f.name,'<p class="muted">Carregando perfil…</p>');let v={};try{const d=await db.doc('villages/'+f.id).get();if(d.exists)v=d.data()}catch(e){}
@@ -843,6 +871,10 @@ function settingsPanel(){const st=S.set;const tg=(k,l,d)=>`<div class="row" styl
  $('jv').oninput=e=>{st.joy=+e.target.value;$('jvT').textContent=st.joy+'px';applySet()};$('jp').oninput=e=>{st.jump=+e.target.value;$('jpT').textContent=st.jump+'px';applySet()};$('jv').onchange=$('jp').onchange=save})}
 $('bSet').onclick=settingsPanel;setTimeout(applySet,0);
 document.addEventListener('click',e=>{if(e.target.closest('.b,.x,.tr'))sfx('click')},true);
+// Bloqueia zoom por duplo toque em toda a tela
+let _lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-_lt<350){e.preventDefault()}_lt=n},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
 // ================= CLÃ: CHAT, RANKING, GUERRA =================
 let clanChatUn=null;
 function clanChatMount(){const box=$('ccL');if(!box||!S.clan)return;if(clanChatUn)clanChatUn();clanChatUn=db.collection('clanchat').where('clan','==',S.clan.id).onSnapshot(sn=>{const L=$('ccL');if(!L)return;const ms=sn.docs.map(d=>d.data()).sort((a,b)=>(+a.at||0)-(+b.at||0)).slice(-50);L.innerHTML='';
@@ -925,16 +957,17 @@ async function accountPanel(modeA){const acc=await getAccount();if(!acc)return t
   catch(err){const m=String(err&&err.message||err);$('acM').textContent=/Invalid login/i.test(m)?'E-mail ou senha incorretos.':/already/i.test(m)?'Esse e-mail já tem conta. Toque em "Já tenho conta".':/Password/i.test(m)?'A senha precisa ter pelo menos 6 caracteres.':'Não foi possível: '+m.slice(0,80)}}})}
 
 // ================= CHAT DE VOZ =================
-let VOICE=null,vRoom=null,vState={peers:[],micOn:false};
+let VOICE=null,vRoom=null,vState={peers:[],micOn:false};let vSpk=true;
 function voiceTarget(){if(!VOICE||!S.set||!S.set.voice)return null;if(mode==='plaza')return 'praca-'+((room&&room.lobby)||1);if(mode==='village'&&S.clan)return 'cla-'+S.clan.id;return null}
-function voiceTick(){const t=voiceTarget();if(t!==vRoom){vRoom=t;if(t)VOICE.join(t).catch(()=>{});else VOICE.leave().catch(()=>{})}const b=$('voiceB');b.hidden=!VOICE||!t;if(!b.hidden){const n=vState.peers.filter(p=>p.connected).length;b.textContent=(vState.micOn?'🎤 Falando':'🔇 Mudo')+' · '+n+' na voz';b.className='b f '+(vState.micOn?'g':'d')}}
-$('voiceB').onclick=async()=>{if(!VOICE)return;if(window.REINOS_CONFIG&&window.REINOS_CONFIG.VOICE_AGE_GATE&&!S.set.adult)return openPanel('Microfone','<p>O microfone é só para maiores de 18 anos. Você continua ouvindo os outros e pode usar o chat escrito.</p><p class="muted">Para liberar, vá em Configurações e confirme sua idade.</p><button class="b" id="ok">Entendi</button>',()=>$('ok').onclick=closePanel);
+function voiceTick(){const t=voiceTarget();if(t!==vRoom){vRoom=t;if(t)VOICE.join(t).catch(()=>{});else VOICE.leave().catch(()=>{})}const g=$('voiceG');g.hidden=!VOICE||!t;if(!g.hidden){const n=vState.peers.filter(p=>p.connected).length;const mb=$('micB'),sb=$('spkB');mb.textContent=vState.micOn?'🎤':'🔇';mb.className='b f '+(vState.micOn?'g':'d');mb.title=vState.micOn?'Microfone ligado (toque para mutar)':'Microfone mudo (toque para falar)';sb.textContent=vSpk?'🔊':'🔈';sb.className='b f '+(vSpk?'g':'d');sb.title=vSpk?'Alto-falante ligado':'Alto-falante mudo';g.title=n+' na voz'}}
+$('spkB').onclick=()=>{vSpk=!vSpk;if(VOICE)VOICE.setSpeaker(vSpk);voiceTick()};$('micB').onclick=async()=>{if(!VOICE)return;if(window.REINOS_CONFIG&&window.REINOS_CONFIG.VOICE_AGE_GATE&&!S.set.adult)return openPanel('Microfone','<p>O microfone é só para maiores de 18 anos. Você continua ouvindo os outros e pode usar o chat escrito.</p><p class="muted">Para liberar, vá em Configurações e confirme sua idade.</p><button class="b" id="ok">Entendi</button>',()=>$('ok').onclick=closePanel);
  try{await VOICE.setMic(!vState.micOn)}catch(e){toast('Permita o microfone no navegador para falar')}};
 setInterval(()=>{try{voiceTick()}catch(e){}},1500);
 
 // ================= LOOP =================
 let last=performance.now(),acc=0;
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+let qN=0,qS=0,qDone=false;function qWatch(now){if(qDone)return;if(!qS){qS=now;return}qN++;if(now-qS>4000){const fps=qN*1000/(now-qS);qDone=true;if(fps<40&&R.getPixelRatio()>1){R.setPixelRatio(1);resize()}}}
+function loop(now){qWatch(now);const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
  if(mode!=='battle'&&mode!=='plaza'){for(const b of S.base){if(TYPES[b.t].prod)b.st=Math.min(store(b),(b.st||0)+dt*rate(b));const u=b.g&&b.g.userData;if(!u)continue;if(u.spin)u.spin.rotation.z+=dt*2;if(u.crystal){u.crystal.rotation.y+=dt*1.5;u.crystal.position.y=1.45+Math.sin(t*2)*.12}if(u.turret)u.turret.rotation.y=Math.sin(t*.4+b.x)*1.2;if(u.flag)u.flag.rotation.y=Math.sin(t*3)*.25}
   for(const v of villagers){const d=v.to.clone().sub(v.m.position);if(d.length()<.2)v.to.set(rnd(-11,11),0,rnd(-11,11));else{d.normalize();v.m.position.addScaledVector(d,dt*1.1);v.m.rotation.y=Math.atan2(d.x,d.z);v.m.position.y=Math.abs(Math.sin(t*8))*.03;anim(v.m,t*8,true,dt)}}
   if((acc+=dt)>5){acc=0;save()}updBubbles();if(mode==='village')stepVHero(dt,t)}
@@ -947,7 +980,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1
  if(sel&&ring.visible)ring.material.opacity=.6+Math.sin(t*5)*.3;
  R.render(scene,cam);requestAnimationFrame(loop)}
 buildVillage();hud();requestAnimationFrame(loop);
-setTimeout(()=>{$('load').style.opacity=0;setTimeout(()=>$('load').remove(),600);if(!S.name)login();else showMenu();if(S.vip&&S.vipDay!==new Date().toISOString().slice(0,10)){S.vipDay=new Date().toISOString().slice(0,10);give({gems:30});notify('👑 Assinatura Imperial: +30 gemas de hoje.')}},700);
+setTimeout(()=>{$('load').style.opacity=0;setTimeout(()=>$('load').remove(),600);Promise.race([cloudDone,new Promise(r=>setTimeout(r,4000))]).then(()=>{if(!S.name)login();else showMenu()});if(S.vip&&S.vipDay!==new Date().toISOString().slice(0,10)){S.vipDay=new Date().toISOString().slice(0,10);give({gems:30});notify('👑 Assinatura Imperial: +30 gemas de hoje.')}},700);
 }
 </script>
 

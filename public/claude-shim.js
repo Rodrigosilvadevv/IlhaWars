@@ -40,6 +40,7 @@
       for (const [a, op, v] of f.w) {
         if (op === '==') q = q.eq(`data->>${a}`, String(v));
         else if (op === 'in') q = q.in(`data->>${a}`, v.map(String));
+        else if (op === 'contains') q = q.ilike(`data->>${a}`, '%' + String(v).replace(/[%_*,()]/g, '') + '%');
         else if (op === 'array-contains') q = q.contains('data', { [a]: [v] });
       }
       if (f.o) q = q.not(`data->${f.o[0]}`, 'is', null).order(`data->${f.o[0]}`, { ascending: f.o[1] !== 'desc' });
@@ -142,7 +143,7 @@
   const ICE = { iceServers: (C.ICE_SERVERS && C.ICE_SERVERS.length) ? C.ICE_SERVERS : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
   const VMAX = C.VOICE_MAX || 8;
   const voice = (() => {
-    let vch = null, vname = null, stream = null, micOn = false, pcs = {}, cbs = [], audios = {};
+    let vch = null, vname = null, stream = null, micOn = false, spkOn = true, pcs = {}, cbs = [], audios = {};
     const emit = () => { const list = Object.keys(pcs).map(id => ({ id, connected: pcs[id].connectionState === 'connected' })); cbs.forEach(cb => { try { cb({ peers: list, micOn, room: vname }); } catch (e) {} }); };
     const send = (to, type, data) => vch && vch.send({ type: 'broadcast', event: 'sig', payload: { from: UID, to, type, data } });
     function mkPC(id) {
@@ -150,7 +151,7 @@
       const pc = new RTCPeerConnection(ICE); pcs[id] = pc;
       if (stream) stream.getTracks().forEach(t => pc.addTrack(t, stream)); else pc.addTransceiver('audio', { direction: 'recvonly' });
       pc.onicecandidate = e => { if (e.candidate) send(id, 'ice', e.candidate); };
-      pc.ontrack = e => { let a = audios[id]; if (!a) { a = new Audio(); a.autoplay = true; a.playsInline = true; audios[id] = a; } a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+      pc.ontrack = e => { let a = audios[id]; if (!a) { a = new Audio(); a.autoplay = true; a.playsInline = true; audios[id] = a; } a.muted = !spkOn; a.srcObject = e.streams[0]; a.play().catch(() => {}); };
       pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) drop(id); emit(); };
       return pc;
     }
@@ -188,7 +189,7 @@
         if (on) Object.keys(pcs).forEach(id => { const pc = pcs[id]; if (!pc.getSenders().some(x => x.track)) { drop(id); if (UID < id) call(id).catch(() => {}); else send(id, 'renego', 1); } });
         if (vch) vch.track({ mic: micOn }).catch(() => {}); emit();
       },
-      setSpeaker(on) { Object.values(audios).forEach(a => { a.muted = !on; }); },
+      setSpeaker(on) { spkOn = !!on; Object.values(audios).forEach(a => { a.muted = !spkOn; }); },
       onChange(cb) { cbs.push(cb); emit(); return () => { cbs = cbs.filter(x => x !== cb); }; }
     };
   })();
