@@ -1,0 +1,29 @@
+{
+  "appId": "com.rodrigosilva.ilhawars",
+  "appName": "Ilha Wars",
+  "webDir": "www",
+  "backgroundColor": "#0b1220",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  },
+  "plugins": {
+    "NativePurchases": {
+      "autoFinishTransactions": false
+    },
+    "LocalNotifications": {
+      "iconColor": "#F5C542"
+    },
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "apple": true,
+        "facebook": false,
+        "twitter": false,
+        "linkedin": false,
+        "tiktok": false,
+        "telegram": false
+      }
+    }
+  }
+}

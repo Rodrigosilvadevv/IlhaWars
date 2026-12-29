@@ -7,6 +7,10 @@
   if (!ready) { window.claude = { use: async () => null }; console.warn('[Reinos] Supabase não configurado: jogando offline.'); return; }
   const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   let UID = null;
+  // Erro devolvido pelo Google/Apple na volta do login (vem no endereço da página)
+  const volta = new URLSearchParams(location.hash.replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
+  const erroLogin = volta.get('error_code') || volta.get('error') || '';
+  if (erroLogin) history.replaceState(null, '', location.pathname);
   const boot = (async () => {
     let { data: { session } } = await sb.auth.getSession();
     if (!session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; session = r.data.session; }
@@ -82,11 +86,34 @@
   }
   const db = { collection: c => Query(c), doc: p => Doc(p) };
 
+  const marcaNuvem = () => { try { localStorage.setItem('forceCloud', '1'); } catch (e) {} };
+  let provs = null;
   const account = {
-    async info() { const { data: { user: u } } = await sb.auth.getUser(); return { email: (u && u.email) || '', anon: !u || !!u.is_anonymous }; },
+    erro: erroLogin,
+    async info() { const { data: { user: u } } = await sb.auth.getUser(); const m = (u && u.user_metadata) || {}; return { email: (u && u.email) || '', nome: String(m.full_name || m.name || '').split(' ')[0].slice(0, 16), anon: !u || !!u.is_anonymous }; },
     async create(email, password) { const r = await sb.auth.updateUser({ email, password }); if (r.error) throw r.error; return true; },
     async signIn(email, password) { const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error; return true; },
-    async signOut() { await sb.auth.signOut(); }
+    async signOut() { await sb.auth.signOut(); },
+    // Quais botões mostrar: só aparece o login que já foi ligado no Supabase (Authentication > Providers)
+    async providers() {
+      if (provs) return provs;
+      try { const r = await fetch(C.SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: C.SUPABASE_ANON_KEY } }); const e = (await r.json()).external || {}; provs = { google: !!e.google, apple: !!e.apple }; } catch (e) { return { google: false, apple: false }; }
+      const N = window.NATIVO; if (N && N.on) provs = { google: provs.google && N.temLogin('google'), apple: provs.apple && N.temLogin('apple') };
+      return provs;
+    },
+    // guardar = manter o reino que já está neste aparelho ligado à conta nova
+    async social(provider, guardar) {
+      const N = window.NATIVO;
+      if (N && N.on) {
+        const token = await N.login(provider); if (!token) return false;
+        const r = await sb.auth.signInWithIdToken({ provider, token }); if (r.error) throw r.error;
+        marcaNuvem(); location.reload(); return true;
+      }
+      const options = { redirectTo: location.origin + '/' };
+      if (guardar) { const l = await sb.auth.linkIdentity({ provider, options }); if (!l.error) return true; }
+      marcaNuvem();
+      const r = await sb.auth.signInWithOAuth({ provider, options }); if (r.error) throw r.error; return true;
+    }
   };
   const user = {
     account,
@@ -96,35 +123,101 @@
     canEdit: async () => (C.ADMIN_IDS || []).includes(await boot)
   };
 
-  // Praça Central: salas de até LOBBY_MAX jogadores com Supabase Realtime Presence.
-  const MAX = C.LOBBY_MAX || 20; let ch = null, myState = {}, peerCbs = [], lobby = 1, POS = {}, lastTrack = 0, trackT = null, lastPos = 0;
+  // Praça Central dividida em lobbies de até LOBBY_MAX jogadores; cada um só recebe dados do próprio lobby.
+  // A ficha (nome, visual) vai por "presence" só quando muda. O movimento vai por "broadcast", leve e com ritmo fixo:
+  // mandar a ficha a cada passo passava do limite do Supabase, que fechava o canal e congelava os outros jogadores.
+  const MAX = Math.min(20, C.LOBBY_MAX || 20), POS_MS = 150, FICHA_MS = 4000, LOBBIES = 50;
+  // Cada aba/aparelho tem a própria chave: dois aparelhos na mesma conta também se enxergam
+  const EU = Math.random().toString(36).slice(2, 10);
+  let ch = null, ficha = {}, pos = null, lobby = 0, peerCbs = [], posCbs = [], hubCbs = [], evCbs = [], tipo = 'praca', vistos = new Set(), POS = {};
+  let ultFicha = '', ultFichaT = 0, fichaT = null, ultPos = 0, posT = null, tenta = 0, religa = null, entrei = 0, vez = 0;
+  const quem = c => Object.entries(c.presenceState()).map(([k, arr]) => ({ k, ...(arr[arr.length - 1] || {}) })).sort((a, b) => (a.t0 - b.t0) || (a.k < b.k ? -1 : 1));
   function emitPeers() {
-    if (!ch) return; const st = ch.presenceState();
-    const peers = Object.entries(st).map(([k, arr]) => ({ peer: k, isMe: k === UID, presence: { ...(arr[arr.length - 1] || {}), ...(POS[k] || {}) } }));
-    peerCbs.forEach(cb => { try { cb({ peers, joined: [], left: [], updated: [] }); } catch (e) {} });
+    const peers = [], agora = new Set();
+    if (ch) for (const { k, ...p } of quem(ch)) { agora.add(k); peers.push({ peer: k, isMe: k === EU, presence: { ...p, ...(POS[k] || {}) } }); }
+    // Alguém novo entrou: conta para ele onde eu estou
+    if ([...agora].some(k => k !== EU && !vistos.has(k))) setTimeout(() => mandaPos(true), 100 + Math.random() * 400);
+    for (const k of Object.keys(POS)) if (!agora.has(k)) delete POS[k];
+    vistos = agora; peerCbs.forEach(cb => { try { cb({ peers }); } catch (e) { console.warn(e); } });
   }
-  async function joinLobby(n) {
-    await boot; lobby = n;
-    const c = sb.channel('praca-' + n, { config: { presence: { key: UID }, broadcast: { self: false } } });
-    c.on('broadcast', { event: 'pos' }, ({ payload: m }) => { if (m && m.u && m.u !== UID) { POS[m.u] = { x: m.x, z: m.z }; emitPeers(); } });
-    await new Promise(res => { c.on('presence', { event: 'sync' }, () => { emitPeers(); res(); }).subscribe(async s => { if (s === 'SUBSCRIBED') { await c.track(myState); } }); setTimeout(res, 4000); });
-    const count = Object.keys(c.presenceState()).filter(k => k !== UID).length;
-    if (count >= MAX && n < 50) { await c.untrack(); await sb.removeChannel(c); return joinLobby(n + 1); }
-    ch = c; emitPeers();
+  function mandaPos(ja) {
+    if (!ch || !pos) return;
+    const falta = POS_MS - (Date.now() - ultPos);
+    if (falta > 0) { if (!posT) posT = setTimeout(() => { posT = null; mandaPos(); }, falta); return; }
+    clearTimeout(posT); posT = null; ultPos = Date.now();
+    ch.send({ type: 'broadcast', event: 'pos', payload: { ...pos, k: EU } });
   }
-  let joining = null;
+  function mandaFicha() {
+    if (!ch) return; const j = JSON.stringify(ficha); if (j === ultFicha) return;
+    const falta = FICHA_MS - (Date.now() - ultFichaT);
+    if (falta > 0) { if (!fichaT) fichaT = setTimeout(() => { fichaT = null; mandaFicha(); }, falta); return; }
+    ultFicha = j; ultFichaT = Date.now(); ch.track({ ...ficha, ...(pos || {}), t0: entrei });
+  }
+  // Tenta entrar no lobby n. Devolve 'ok', 'cheio' ou 'erro'.
+  async function tentaLobby(n, minha) {
+    const c = sb.channel(tipo + '-' + n, { config: { presence: { key: EU }, broadcast: { self: false } } });
+    let fim; const res = new Promise(r => { fim = r; }); let dentro = false;
+    c.on('broadcast', { event: 'pos' }, ({ payload: m }) => { if (!m || !m.k || m.k === EU || ch !== c) return; const { k, ...p } = m; POS[k] = p; posCbs.forEach(cb => { try { cb(k, p); } catch (e) {} }); });
+    c.on('broadcast', { event: 'ev' }, ({ payload: m }) => { if (m && m.k && m.k !== EU && ch === c) evCbs.forEach(cb => { try { cb(m); } catch (e) { console.warn(e); } }); });
+    c.on('presence', { event: 'sync' }, () => {
+      const l = quem(c), eu = l.findIndex(x => x.k === EU);
+      if (eu < 0) { if (l.length >= MAX) fim('cheio'); return; }
+      // Se dois entrarem na última vaga ao mesmo tempo, fica quem chegou primeiro
+      if (!dentro) { dentro = eu < MAX; fim(dentro ? 'ok' : 'cheio'); }
+      if (ch === c) { emitPeers(); avisaHub(); }
+    });
+    c.subscribe(async s => {
+      if (s === 'SUBSCRIBED') { setTimeout(() => { if (quem(c).length >= MAX) return fim('cheio'); if (vez !== minha) return fim('erro'); ultFicha = JSON.stringify(ficha); ultFichaT = Date.now(); c.track({ ...ficha, ...(pos || {}), t0: entrei }); }, 250); }
+      else { fim('erro'); if (ch === c) reconecta(); }
+    });
+    const r = await Promise.race([res, new Promise(x => setTimeout(() => x('erro'), 9000))]);
+    if (r !== 'ok' || vez !== minha) { await sb.removeChannel(c).catch(() => {}); return r === 'ok' ? 'erro' : r; }
+    ch = c; lobby = n; tenta = 0; vistos = new Set([EU]); mandaPos(true); emitPeers(); avisaHub(true); return 'ok';
+  }
+  function reconecta() {
+    if (religa) return; const n = lobby, minha = vez;
+    religa = setTimeout(async () => { religa = null; if (vez !== minha) return; const c = ch; ch = null; if (c) await sb.removeChannel(c).catch(() => {}); const r = await room.enter(n); if (r !== 'ok' && vez && !ch) { lobby = n; reconecta(); } }, Math.min(15000, 1000 * 2 ** tenta++));
+  }
+  async function solta() { const c = ch; ch = null; POS = {}; clearTimeout(religa); religa = null; if (c) await sb.removeChannel(c).catch(() => {}); }
+
+  // Quadro de lobbies: só o primeiro jogador de cada lobby anuncia quantos há, para quase não gastar o servidor.
+  let hub = null, hubL = {}, ultHub = 0;
+  function avisaHub(ja) {
+    if (!hub || !ch) return; const l = quem(ch); hubL[tipo + ':' + lobby] = { c: l.length, u: l.map(x => x.uid).filter(Boolean), t: Date.now() }; emitHub();
+    if (!l[0] || l[0].k !== EU || (!ja && Date.now() - ultHub < 3000)) return; ultHub = Date.now();
+    hub.send({ type: 'broadcast', event: 'r', payload: { z: tipo, n: lobby, c: l.length, u: hubL[tipo + ':' + lobby].u } });
+  }
+  function emitHub() { const l = room.lobbies(); hubCbs.forEach(cb => { try { cb(l); } catch (e) {} }); }
+  async function abreHub() {
+    await boot; if (hub) return; hub = sb.channel('lobbies', { config: { broadcast: { self: false } } });
+    hub.on('broadcast', { event: 'r' }, ({ payload: m }) => { if (!m || !(m.n > 0 && m.n <= LOBBIES) || !['praca', 'pvp', 'vip'].includes(m.z)) return; hubL[m.z + ':' + (m.n | 0)] = { c: Math.min(MAX, m.c | 0), u: Array.isArray(m.u) ? m.u.slice(0, MAX).map(String) : [], t: Date.now() }; emitHub(); });
+    hub.on('broadcast', { event: 'q' }, () => avisaHub());
+    hub.subscribe(s => { if (s === 'SUBSCRIBED') hub.send({ type: 'broadcast', event: 'q', payload: {} }); });
+  }
+  setInterval(() => { avisaHub(true); emitHub(); }, 10000);
+  setInterval(() => { if (!document.hidden) mandaPos(true); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ch) { mandaPos(true); emitPeers(); } });
   const room = {
-    get lobby() { return lobby; },
-    async presence(p) {
-      const posOnly = Object.keys(p).every(k => k === 'x' || k === 'z' || k === 'here');
-      myState = { ...myState, ...p }; if (!joining) joining = joinLobby(1); await joining; if (!ch) return;
-      // posição vai por broadcast (rápido, até ~8 por segundo); o resto do estado vai por presence (no máximo a cada 1,5 s)
-      if ('x' in p || 'z' in p) { const now = Date.now(); if (now - lastPos > 120) { lastPos = now; ch.send({ type: 'broadcast', event: 'pos', payload: { u: UID, x: myState.x, z: myState.z } }); } }
-      const doTrack = () => { lastTrack = Date.now(); ch.track(myState).catch(() => {}); };
-      if (!posOnly || Date.now() - lastTrack > 1500) { clearTimeout(trackT); trackT = null; doTrack(); }
-      else if (!trackT) trackT = setTimeout(() => { trackT = null; doTrack(); }, 1500);
+    get lobby() { return ch ? lobby : 0; }, max: MAX,
+    get key() { return EU; }, get tipo() { return tipo; },
+    lobbies(z) { const l = []; for (const id in hubL) { const [t, n] = id.split(':'); if ((!z || z === t) && Date.now() - hubL[id].t < 25000 && hubL[id].c > 0) l.push({ z: t, n: +n, c: hubL[id].c, u: hubL[id].u }); } return l.sort((a, b) => a.n - b.n); },
+    // Sem número: entra no lobby mais cheio que ainda tenha vaga, para as pessoas se encontrarem
+    async enter(n, z) {
+      await boot; abreHub(); const minha = ++vez, antes = ch && (!z || z === tipo) ? lobby : 0; await solta(); if (z) tipo = z; POS = {}; pos = null; entrei = Date.now(); let r;
+      if (n) { r = await tentaLobby(n, minha); if (r !== 'cheio' || !antes || antes === n) { if (r === 'erro' && vez === minha) { lobby = n; reconecta(); } return r; } await tentaLobby(antes, minha); return r; }
+      const l = room.lobbies(tipo), cheios = new Set(l.filter(x => x.c >= MAX).map(x => x.n)), ordem = l.filter(x => x.c < MAX).sort((a, b) => b.c - a.c).map(x => x.n);
+      for (let k = 1; k <= LOBBIES; k++) if (!ordem.includes(k) && !cheios.has(k)) ordem.push(k);
+      for (const k of ordem) { r = await tentaLobby(k, minha); if (r === 'ok' || vez !== minha) return r; if (r === 'erro') { lobby = k; reconecta(); return r; } }
+      return 'cheio';
     },
-    onPeers(cb) { peerCbs.push(cb); if (!joining) joining = joinLobby(1); return () => { peerCbs = peerCbs.filter(x => x !== cb); }; },
+    async leave() { vez++; const c = lobby; if (ch && hub) { const l = quem(ch); if (l.length < 2) { delete hubL[tipo + ':' + c]; hub.send({ type: 'broadcast', event: 'r', payload: { z: tipo, n: c, c: 0, u: [] } }); } } await solta(); emitHub(); },
+    async presence(p) { ficha = { ...ficha, ...p }; mandaFicha(); },
+    move(p, ja) { pos = p; mandaPos(ja); },
+    ev(p) { if (ch) ch.send({ type: 'broadcast', event: 'ev', payload: { ...p, k: EU } }); },
+    onEv(cb) { evCbs.push(cb); },
+    onPeers(cb) { peerCbs.push(cb); return () => { peerCbs = peerCbs.filter(x => x !== cb); }; },
+    onPos(cb) { posCbs.push(cb); return () => { posCbs = posCbs.filter(x => x !== cb); }; },
+    onLobbies(cb) { hubCbs.push(cb); abreHub(); return () => { hubCbs = hubCbs.filter(x => x !== cb); }; },
     async emit() {}, on() { return () => {}; }
   };
 
@@ -141,11 +234,11 @@
 
   // Chat de voz: WebRTC entre os jogadores da mesma sala (praça ou clã), sinalização pelo Supabase Realtime.
   const ICE = { iceServers: (C.ICE_SERVERS && C.ICE_SERVERS.length) ? C.ICE_SERVERS : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
-  const VMAX = C.VOICE_MAX || 8;
+  const VMAX = C.VOICE_MAX || 19;
   const voice = (() => {
     let vch = null, vname = null, stream = null, micOn = false, spkOn = true, pcs = {}, cbs = [], audios = {};
     const emit = () => { const list = Object.keys(pcs).map(id => ({ id, connected: pcs[id].connectionState === 'connected' })); cbs.forEach(cb => { try { cb({ peers: list, micOn, room: vname }); } catch (e) {} }); };
-    const send = (to, type, data) => vch && vch.send({ type: 'broadcast', event: 'sig', payload: { from: UID, to, type, data } });
+    const send = (to, type, data) => vch && vch.send({ type: 'broadcast', event: 'sig', payload: { from: EU, to, type, data } });
     function mkPC(id) {
       if (pcs[id]) return pcs[id];
       const pc = new RTCPeerConnection(ICE); pcs[id] = pc;
@@ -158,7 +251,7 @@
     function drop(id) { try { pcs[id] && pcs[id].close(); } catch (e) {} delete pcs[id]; if (audios[id]) { audios[id].srcObject = null; delete audios[id]; } emit(); }
     async function call(id) { const pc = mkPC(id); const o = await pc.createOffer(); await pc.setLocalDescription(o); send(id, 'offer', o); }
     async function onSig({ payload: m }) {
-      if (!m || m.to !== UID || m.from === UID) return;
+      if (!m || m.to !== EU || m.from === EU) return;
       try {
         if (m.type === 'offer') { const pc = mkPC(m.from); await pc.setRemoteDescription(m.data); const a = await pc.createAnswer(); await pc.setLocalDescription(a); send(m.from, 'answer', a); }
         else if (m.type === 'answer') { const pc = pcs[m.from]; if (pc) await pc.setRemoteDescription(m.data); }
@@ -170,11 +263,13 @@
       supported: !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
       async join(name) {
         await boot; if (vname === name) return; await this.leave(); vname = name;
-        vch = sb.channel('voz-' + name, { config: { presence: { key: UID }, broadcast: { self: false } } });
+        vch = sb.channel('voz-' + name, { config: { presence: { key: EU }, broadcast: { self: false } } });
         vch.on('broadcast', { event: 'sig' }, onSig);
         vch.on('presence', { event: 'sync' }, () => {
-          const ids = Object.keys(vch.presenceState()).filter(k => k !== UID).slice(0, VMAX);
-          ids.forEach(id => { if (!pcs[id] && UID < id) call(id).catch(() => {}); });
+          // só conecta quando um dos dois está com o microfone ligado: 20 pessoas ouvindo quase não pesa
+          const st = vch.presenceState(), mic = k => (st[k] || []).some(x => x.mic);
+          const ids = Object.keys(st).filter(k => k !== EU && (micOn || mic(k))).sort((a, b) => mic(b) - mic(a) || (a < b ? -1 : 1)).slice(0, VMAX);
+          ids.forEach(id => { if (!pcs[id] && EU < id) call(id).catch(() => {}); });
           Object.keys(pcs).forEach(id => { if (!ids.includes(id)) drop(id); });
           emit();
         });
@@ -186,7 +281,7 @@
         if (on && !stream) { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
         micOn = !!on; if (stream) stream.getAudioTracks().forEach(t => t.enabled = micOn);
         // quem já está conectado sem o microfone precisa renegociar para receber o áudio
-        if (on) Object.keys(pcs).forEach(id => { const pc = pcs[id]; if (!pc.getSenders().some(x => x.track)) { drop(id); if (UID < id) call(id).catch(() => {}); else send(id, 'renego', 1); } });
+        if (on) Object.keys(pcs).forEach(id => { const pc = pcs[id]; if (!pc.getSenders().some(x => x.track)) { drop(id); if (EU < id) call(id).catch(() => {}); else send(id, 'renego', 1); } });
         if (vch) vch.track({ mic: micOn }).catch(() => {}); emit();
       },
       setSpeaker(on) { spkOn = !!on; Object.values(audios).forEach(a => { a.muted = !spkOn; }); },

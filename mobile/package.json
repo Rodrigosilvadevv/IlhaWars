@@ -1,0 +1,24 @@
+{
+  "name": "ilhawars-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "preparar": "node preparar.js",
+    "ios": "npm run preparar && npx cap sync ios",
+    "android": "npm run preparar && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capgo/capacitor-social-login": "^9.0.3",
+    "@capgo/native-purchases": "^9.0.2",
+    "@supabase/supabase-js": "^2.45.4",
+    "three": "^0.128.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}
