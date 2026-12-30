@@ -1,6 +1,6 @@
 // Service worker: guarda o jogo para abrir rápido; dados online sempre vêm da rede.
-const CACHE = 'ilhawars-v11';
-const CORE = ['/', '/index.html', '/config.js', '/claude-shim.js', '/nativo.js', '/jogo/1.js', '/jogo/2.js', '/jogo/3.js', '/jogo/4.js', '/jogo/5.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+const CACHE = 'ilhawars-v13';
+const CORE = ['/', '/index.html', '/config.js', '/claude-shim.js', '/nativo.js', '/jogo/1.js', '/jogo/1b.js', '/jogo/heroi.js', '/jogo/2.js', '/jogo/3.js', '/jogo/4.js', '/jogo/5.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
