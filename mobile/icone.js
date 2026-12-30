@@ -1,6 +1,6 @@
 // Gera o ícone e a tela de abertura do app a partir do ícone do site.
 const sharp = require('sharp'), fs = require('fs'), path = require('path');
-const de = path.join(__dirname, '../public/icon-512.png'), fundo = { r: 11, g: 18, b: 32, alpha: 1 }, dir = path.join(__dirname, 'assets');
+const de = path.join(__dirname, '../loja/icone-1024.png'), fundo = { r: 11, g: 18, b: 32, alpha: 1 }, dir = path.join(__dirname, 'assets');
 (async () => {
   fs.mkdirSync(dir, { recursive: true });
   await sharp(de).resize(1024, 1024).flatten({ background: fundo }).removeAlpha().png().toFile(path.join(dir, 'icon.png'));

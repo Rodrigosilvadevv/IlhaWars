@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 env:
-  ASC_KEY_ID: C5W77Z6GMT
+  ASC_KEY_ID: 7JW4JCTZW8
   ASC_ISSUER_ID: f11f5744-8241-4873-a20d-05a325b6ec52
 
 jobs:

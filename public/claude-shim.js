@@ -94,6 +94,7 @@
     async create(email, password) { const r = await sb.auth.updateUser({ email, password }); if (r.error) throw r.error; return true; },
     async signIn(email, password) { const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error; return true; },
     async signOut() { await sb.auth.signOut(); },
+    async excluir() { const { error } = await sb.rpc('excluir_minha_conta'); if (error) throw error; await sb.auth.signOut({ scope: 'local' }); },
     // Quais botões mostrar: só aparece o login que já foi ligado no Supabase (Authentication > Providers)
     async providers() {
       if (provs) return provs;

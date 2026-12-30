@@ -10,6 +10,7 @@ if (fs.existsSync(plist)) {
   por('NSMicrophoneUsageDescription', '<string>O microfone é usado só no chat de voz da praça e do clã, quando você liga.</string>');
   por('ITSAppUsesNonExemptEncryption', '<false/>');
   por('UIStatusBarHidden', '<true/>');
+  por('LSApplicationCategoryType', '<string>public.app-category.games</string>');
   // Volta do login Google para o app
   const cfg = fs.readFileSync(path.join(__dirname, '../public/config.js'), 'utf8'), gid = (cfg.match(/GOOGLE_IOS_CLIENT_ID:\s*["']([^"']+)\.apps\.googleusercontent\.com["']/) || [])[1];
   if (gid) por('CFBundleURLTypes', `<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array><string>com.googleusercontent.apps.${gid}</string></array>\n\t\t</dict>\n\t</array>`);
@@ -30,6 +31,8 @@ const man = path.join(__dirname, 'android/app/src/main/AndroidManifest.xml'), gr
 if (fs.existsSync(man)) {
   let m = fs.readFileSync(man, 'utf8');
   if (!m.includes('android:screenOrientation')) m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="sensorLandscape"');
+  // Marca o app como jogo no Android
+  if (!m.includes('android:appCategory')) m = m.replace('<application', '<application\n        android:appCategory="game"');
   for (const p of ['RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS']) if (!m.includes('permission.' + p)) m = m.replace('</manifest>', `    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
   fs.writeFileSync(man, m);
   let g = fs.readFileSync(gr, 'utf8');

@@ -24,7 +24,7 @@ Assine o contrato **Apps pagos** (com banco e impostos) e crie os produtos com e
 |---|---|---|
 | `ilhawars.gemas1000` | Consumível | R$ 9,90 |
 | `ilhawars.gemas3500` | Consumível | R$ 29,90 |
-| `ilhawars.imperial.mensal` | Assinatura renovável, 1 mês | R$ 19,90 |
+| `ilhawars.imperial.mensal` | Assinatura renovável, 1 mês | R$ 14,90 |
 
 O jogo mostra o preço que estiver na loja. Teste com uma conta Sandbox antes de publicar.
 Na Play Store use os mesmos códigos; na assinatura, crie o plano básico com o código `mensal`.
@@ -42,13 +42,12 @@ keytool -genkeypair -v -keystore $HOME\ilhawars.jks -alias ilhawars -keyalg RSA 
 
 Crie os segredos `ANDROID_KEYSTORE_BASE64` (cole o que foi copiado), `ANDROID_KEYSTORE_PASSWORD` (a senha) e `ANDROID_KEY_ALIAS` (`ilhawars`).
 
-## Falta antes de mandar para a revisão da Apple
-- **Excluir conta dentro do jogo**: a Apple exige, porque o jogo cria contas. Ainda não existe.
-- **Política de privacidade e termos de uso**: links na loja e na tela da assinatura (campo `links` em `public/nativo.js`).
-- **Denunciar e bloquear jogadores**: exigido para jogos com chat.
-- **Conferir as compras no servidor**: hoje o aparelho entrega as gemas depois que a loja confirma. Para dificultar fraude, o ideal é validar no Supabase.
-- **Compra simulada no site**: na versão web, "Pagar" dá gemas de graça e a mesma conta entra no app. Desligue antes de vender.
-- Os anúncios simulados já ficam escondidos no app.
+## Antes de mandar para a revisão da Apple
+- **Banco de dados:** rode `supabase/atualizacao-1.sql` no SQL Editor do Supabase do jogo. Sem isso, excluir conta e denunciar não funcionam.
+- **Fotos:** a loja pede capturas de tela do app, e cada compra pede uma foto da tela da Loja.
+- **Classificação etária e Privacidade do app:** são declarações suas no App Store Connect.
+- **Conferir as compras no servidor:** hoje o aparelho entrega as gemas depois que a loja confirma. Validar no Supabase dificulta fraude.
+- Ícones para as lojas: pasta `loja` (512 para a Play Store, 1024 para a Apple).
 
 ## Avisos
 No app: minas cheias, energia cheia, prêmio diário e "3 dias sem jogar", agendados no próprio aparelho.
