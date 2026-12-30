@@ -32,7 +32,7 @@
     return {
       async get() { const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle(); if (error) throw error; return snap(idOf(path), data ? data.data : null); },
       async set(d) { const { error } = await sb.from('docs').upsert({ path, coll: collOf(path), data: d, updated_at: new Date().toISOString() }); if (error) throw error; },
-      async update(d) { const cur = (await this.get()).data() || {}; return this.set({ ...cur, ...d }); },
+      async update(d) { const cur = (await this.get()).data(); if (!cur) return this.set(d); const { error } = await sb.from('docs').update({ data: { ...cur, ...d }, updated_at: new Date().toISOString() }).eq('path', path); if (error) throw error; },
       async delete() { const { error } = await sb.from('docs').delete().eq('path', path); if (error) throw error; },
       onSnapshot(cb, err) { return watch(`doc:${path}`, collOf(path), async () => cb(await this.get()), err); }
     };
